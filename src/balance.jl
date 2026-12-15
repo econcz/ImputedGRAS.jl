@@ -321,8 +321,8 @@ therefore relative to the size of the data, whatever its units.
 
 **A small net total of large cells can be missed completely or have the
 opposite sign**, even when the seed is returned unchanged: with cells
-near ``10^6`` and a target near zero, the gap allowed at `1e-10` is about
-``10^{-4}``. A warning is logged when a nonzero target is missed by at
+near ``10^6`` and a target near zero, the gap can reach about ``10^{-4}``
+at the default `1e-10` and about 1 at `1e-6`. A warning is logged when a nonzero target is missed by at
 least its own size. Check `row_error` and `col_error` against the
 precision needed in your units and tighten the tolerance if such totals
 matter. Looser values such as `1e-6` need fewer sweeps; values below
