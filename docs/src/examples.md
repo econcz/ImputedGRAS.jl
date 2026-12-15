@@ -285,3 +285,70 @@ TMPinvi: full true  replaced cells 0
 - `summary(f)` returns the named tuple `(seed, gras)`: the TMPinvi summary and the GRAS result; for a reduced model use `summary(f, i)` for block `i`.
 - At the default tolerance the largest row gap is 4e-10, against a tolerance of 1e-10 × 5.5 (the largest cell of row 1).
 - `f.sweeps` and `f.converged` describe the TMPinvi fit (they are `nothing` for a full fit); the GRAS sweeps are in `f.gras`.
+
+## [8. A Larger Table: Hair and Eye Color](@id 8-a-larger-table-hair-and-eye-color)
+
+The classical contingency table of hair and eye color of 592 statistics students (Snee, 1974), entered from R's `HairEyeColor` dataset, is used in two ways. In (a), the table of the male students serves as the seed and is rebalanced to the hair and eye totals of the female students; since every cell is positive, GRAS coincides here with classical RAS (iterative proportional fitting). In (b), four cells of the female table are treated as unknown and estimated from the totals and the remaining cells.
+
+```julia
+using ImputedGRAS
+
+# Hair (rows: Black, Brown, Red, Blond) and eye color (columns: Brown,
+# Blue, Hazel, Green) of 592 statistics students (Snee, 1974); the same
+# data as R's HairEyeColor
+male   = [32.0 11 10  3; 53 50 25 15; 10 10 7 7;  3 30 5 8]
+female = [36.0  9  5  2; 66 34 29 14; 16  7 7 7;  4 64 5 8]
+rows(x) = vec(sum(x; dims = 2))
+cols(x) = vec(sum(x; dims = 1))
+
+# (a) pure GRAS (here classical RAS): the male table is rebalanced to
+# the hair and eye totals of the female students
+g = gras(male, rows(female), cols(female))
+println("male table rebalanced to the female totals:")
+display(round.(g.x; digits = 2))
+println("sweeps: ", g.iterations)
+
+# RAS keeps every odds ratio of the seed
+odds(x) = x[1, 1] * x[2, 2] / (x[1, 2] * x[2, 1])
+println("odds ratio Black/Brown x Brown/Blue: seed ",
+        round(odds(male); digits = 4), "  balanced ",
+        round(odds(g.x); digits = 4))
+
+# (b) imputation: four cells of the female table are unknown
+v = copy(female)
+v[[1, 4], [3, 4]] .= NaN
+f = igras(; b_row = rows(female), b_col = cols(female), ival = v,
+          r = 1, alpha = 1)
+println("imputed and balanced female table:")
+display(round.(f.x; digits = 2))
+println("unknown cells, estimated vs. observed:")
+display([round.(f.x[isnan.(v)]; digits = 2) female[isnan.(v)]])
+```
+
+Output:
+
+```text
+male table rebalanced to the female totals:
+4×4 Matrix{Float64}:
+ 34.23   8.2    7.65   1.92
+ 66.09  43.45  22.29  11.17
+ 14.15   9.86   7.08   5.91
+  7.53  52.49   8.98  12.0
+sweeps: 14
+odds ratio Black/Brown x Brown/Blue: seed 2.7444  balanced 2.7444
+imputed and balanced female table:
+4×4 Matrix{Float64}:
+ 36.0   9.0   3.5   3.5
+ 66.0  34.0  29.0  14.0
+ 16.0   7.0   7.0   7.0
+  4.0  64.0   6.5   6.5
+unknown cells, estimated vs. observed:
+4×2 Matrix{Float64}:
+ 3.5  5.0
+ 6.5  5.0
+ 3.5  2.0
+ 6.5  8.0
+```
+
+- The balanced table in (a) has the female totals and the odds ratios of the male table: the odds ratio of black versus brown hair and brown versus blue eyes is 2.7444 in both. RAS imposes the totals and retains the association structure of the seed ([Relation to RAS and Iterative Proportional Fitting](@ref relation-to-ras-and-iterative-proportional-fitting)).
+- In (b), the four unknown cells form a 2 × 2 block whose row and column totals are implied by the totals and the observed cells. TMPinvi distributes them evenly (3.5 and 6.5), since the available information does not identify the interaction within the block; the observed values are 5, 2, 5 and 8. The totals and the observed cells are reproduced, but no method can recover such an interaction from the totals alone.
