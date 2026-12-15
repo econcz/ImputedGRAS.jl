@@ -3,6 +3,14 @@
 All notable changes to this project are documented in this file. The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses [Semantic Versioning](https://semver.org/).
 
 
+## [1.0.2] – 2026-12-15
+
+### Changed
+
+- Documentation: a documentation site built with Documenter.jl, in the layout of the sibling packages, with a plain-language account of imputation and GRAS, a worked example, runnable examples with their output, a user reference, a table of messages and the limitations; detailed docstrings.
+- Layout: code lines are wrapped at 80 columns; comments use US English.
+- Numerical results are unchanged: the same inputs return the same tables, diagnostics and messages as in 1.0.0.
+
 ## [1.0.0] – 2026-12-15
 
 ### Added

@@ -1,0 +1,9 @@
+[deps]
+Documenter = "e30172f5-a6a5-5a46-863b-614d45cd2de4"
+ImputedGRAS = "bf7a64fb-e7de-4205-9b56-6f462930cbc3"
+
+[sources]
+ImputedGRAS = {path = ".."}
+
+[compat]
+Documenter = "1"

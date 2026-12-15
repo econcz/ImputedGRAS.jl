@@ -1,74 +1,95 @@
-# ImputedGRAS.jl 1.0.0
+# ImputedGRAS.jl — Imputation-Initialized Generalized RAS
 
-Imputation-Initialized Generalized RAS (iGRAS) for Julia 1.10+. The first stage uses
-the public [TMPinvi.jl](https://github.com/econcz/TMPinvi.jl) 1.x API.
+[![Dev](https://img.shields.io/badge/docs-dev-blue.svg)](https://econcz.github.io/ImputedGRAS.jl/dev/)
+[![CI](https://github.com/econcz/ImputedGRAS.jl/actions/workflows/CI.yml/badge.svg?branch=main)](https://github.com/econcz/ImputedGRAS.jl/actions/workflows/CI.yml?query=branch%3Amain)
+
+**Imputation-Initialized Generalized RAS (iGRAS)** completes and balances tables with known row and column totals, such as input–output tables, supply and use tables, social accounting matrices and transaction matrices. It works in two stages: [TMPinvi.jl](https://github.com/econcz/TMPinvi.jl) first estimates the missing cells of a table (the *seed*), and the Generalized RAS method (GRAS) of Temurshoev, Miller and Bouwmeester (2013) then rescales the whole seed so that it meets the totals exactly within a tolerance, keeping its zeros and the signs of its cells ([How iGRAS Works](https://econcz.github.io/ImputedGRAS.jl/dev/method/#how-igras-works)).
+
+The second stage can be used on its own ("pure GRAS"): a complete table, e.g. last year's accounts, is rebalanced to new totals without the imputation (`gras` or `igras(; ..., impute = false)`).
+
+GRAS is described in Temurshoev, Miller and Bouwmeester (2013) and the first-stage estimator in Bolotov (2025), see [Bibliography](https://econcz.github.io/ImputedGRAS.jl/dev/citing/#bibliography). Version 1.0.2 of ImputedGRAS.jl implements the methodology of version 1.0.2 of the Python package [pyigras](https://github.com/econcz/pyigras); the [Julia-specific differences](https://econcz.github.io/ImputedGRAS.jl/dev/versions/#julia-specific-differences) are listed in the documentation. Changes between versions are listed in [CHANGELOG.md](CHANGELOG.md).
+
+The same estimator is available in Python ([pyigras](https://github.com/econcz/pyigras)), R ([rigras](https://github.com/econcz/rigras)), MATLAB and GNU Octave ([migras](https://github.com/econcz/migras)) and Stata ([`igras`](https://github.com/econcz/stata-igras)). They follow the same methodology and return the same tables up to rounding.
+
+## Installation
 
 ```julia
 using Pkg
-Pkg.add(url="https://github.com/econcz/ImputedGRAS.jl")
-Pkg.test("ImputedGRAS")
+Pkg.add(url = "https://github.com/econcz/ImputedGRAS.jl")
 ```
 
-`TMPinvi`, `TMPinv` and `CLSPModels` must be available from the registry or
-added by URL first. Changes between versions are listed in
-[CHANGELOG.md](https://github.com/econcz/ImputedGRAS.jl/blob/main/CHANGELOG.md).
-The same estimator is available for Python ([pyigras](https://github.com/econcz/pyigras)),
-R ([rigras](https://github.com/econcz/rigras)), MATLAB and GNU Octave
-([migras](https://github.com/econcz/migras)) and Stata
-([igras](https://github.com/econcz/stata-igras)).
+The package requires Julia ≥ 1.10 and depends on [TMPinvi.jl](https://github.com/econcz/TMPinvi.jl), which brings TMPinv.jl and CLSPModels.jl. Until these are registered in the General registry, add them first with `Pkg.add(url = ...)` from their GitHub repositories. The GRAS stage (`gras`) uses Base Julia only. Run the tests with `Pkg.test("ImputedGRAS")`.
 
 ```julia
 using ImputedGRAS
-r, c = [8.9, -6.2], [5.4, -6, 3.3]
-v = [2.59 -2.53 3.59; missing -4.91 missing]
-f = igras(b_row=r, b_col=c, ival=v, alpha=1, r=1,
-          gras_tolerance=1e-12, update=true)
-f.x_seed  # [4 -1.21 5; 1.1 -5 -2]
-f.x       # [4.4 -1 5.5; 1 -5 -2.2]
-f.data    # [2.59 -2.53 3.59; 1 -4.91 -2.2]
-g = gras(f.x_seed, r, c; tolerance=1e-12)
-@assert f.x ≈ g.x
-summary(f)
+
+v = [2.59 -2.53 3.59;                    # NaN = unknown cell
+     NaN  -4.91 NaN]
+f = igras(; b_row = [8.9, -6.2], b_col = [5.4, -6, 3.3], ival = v,
+          r = 1, alpha = 1, gras_tolerance = 1e-12)
+f.x                                      # [4.4 -1 5.5; 1 -5 -2.2]
+
+gras([4.0 -1 3; 1 -5 -2], [13.75, -8.5], [8.5, -5.25, 2]).x
+                                         # [8 -0.25 6; 0.5 -5 -4]
 ```
 
-See `?igras`, `?gras`, `?IGRASResult` and `?GRASResult` for the keyword,
-error and result contracts. For a reduced model use e.g. `reduced=(3,3)`
-on a 4×4 table. `summary(f,1)` reports the first seed block and the single
-whole-table balance. `f.fit` retains all original diagnostics.
+## Documentation
 
-**Pure GRAS.** To skip the imputation, pass `impute=false`:
+The [development documentation](https://econcz.github.io/ImputedGRAS.jl/dev/) follows `main` and describes the method, the examples and every argument:
 
-```julia
-h = igras(b_row=[13.75,-8.5], b_col=[8.5,-5.25,2], ival=[4 -1 3; 1 -5 -2], impute=false)
-h.x  # [8 -0.25 6; 0.5 -5 -4]
+- [How iGRAS Works](https://econcz.github.io/ImputedGRAS.jl/dev/method/) — in plain terms, a worked example, the two stages, the GRAS step, stopping and precision, zeros, signs, fixed cells and bounds
+- [Examples](https://econcz.github.io/ImputedGRAS.jl/dev/examples/) — pure GRAS, fixed cells and bounds, precision, convergence, `update`, hooks, diagnostics
+- [User Reference](https://econcz.github.io/ImputedGRAS.jl/dev/reference/) — every keyword and field
+- [Troubleshooting and Limitations](https://econcz.github.io/ImputedGRAS.jl/dev/troubleshooting/) — all messages with their causes and remedies
+- [Differences and Changes](https://econcz.github.io/ImputedGRAS.jl/dev/versions/) — Julia-specific differences and what is new
+- [Citing and License](https://econcz.github.io/ImputedGRAS.jl/dev/citing/)
+- [API](https://econcz.github.io/ImputedGRAS.jl/dev/api/) — the docstrings
+
+**Precision.** The stopping tolerance is relative to the size of the cells of each row and column. A small net total of large cells can therefore be missed; a warning is logged when a nonzero total is missed by at least its own size. Check `f.gras.row_error` and `f.gras.col_error` against the precision you need.
+
+## Citing
+
+If you use iGRAS in your work, please cite the methods:
+
+Temurshoev, U., Miller, R. E., & Bouwmeester, M. C. (2013). A note on the GRAS method. *Economic Systems Research*, *25*(3), 361–367. [https://doi.org/10.1080/09535314.2012.746645](https://doi.org/10.1080/09535314.2012.746645)
+
+Bolotov, I. (2025). CLSP: Linear Algebra Foundations of a Modular Two-Step Convex Optimization-Based Estimator for Ill-Posed Problems. *Mathematics*, *13*(21), 3476. [https://doi.org/10.3390/math13213476](https://doi.org/10.3390/math13213476)
+
+and the version of the package you used (`pkgversion(ImputedGRAS)`):
+
+ImputedGRAS.jl, version 1.0.2: Imputation-Initialized Generalized RAS [Julia package]. [https://github.com/econcz/ImputedGRAS.jl](https://github.com/econcz/ImputedGRAS.jl)
+
+```bibtex
+@article{temurshoev2013gras,
+  author  = {Temurshoev, U. and Miller, R. E. and Bouwmeester, M. C.},
+  title   = {A Note on the {GRAS} Method},
+  journal = {Economic Systems Research},
+  year    = {2013},
+  volume  = {25},
+  number  = {3},
+  pages   = {361--367},
+  doi     = {10.1080/09535314.2012.746645}
+}
+
+@article{bolotov2025clsp,
+  author  = {Bolotov, I.},
+  title   = {{CLSP}: Linear Algebra Foundations of a Modular Two-Step Convex
+             Optimization-Based Estimator for Ill-Posed Problems},
+  journal = {Mathematics},
+  year    = {2025},
+  volume  = {13},
+  number  = {21},
+  pages   = {3476},
+  doi     = {10.3390/math13213476}
+}
+
+@manual{imputedgrasjl,
+  title   = {{ImputedGRAS.jl}: Imputation-Initialized Generalized {RAS}},
+  note    = {Julia package version 1.0.2},
+  url     = {https://github.com/econcz/ImputedGRAS.jl}
+}
 ```
 
-The first stage is not run, so `ival` must be complete and its zeros are
-structural. Bounds and an exact zero diagonal still apply. Solver options,
-hooks, `update` and a soft zero diagonal are errors, and `fit` is `nothing`. `gras()` does the same
-and returns only the balancing result.
+## License
 
-**Precision.** A row or column is accepted when its absolute gap is at most
-`tolerance` times its scale: the largest of 1, the absolute target and the
-largest absolute free cell of that row or column (fixed cells do not count).
-The tolerance is therefore relative to the size of the cells, not of the total.
-**A small net total of large cells can be missed completely or have the
-opposite sign, even when the supplied table is returned unchanged.** With cells
-near 1e6 and a target near 0, the gap can reach about 1e-4 at the default
-`1e-10` and about 1 at `1e-6`. A warning is logged when a nonzero
-target is missed by at least its own size. Check `row_error` and `col_error`,
-the largest absolute gaps, against the precision you need in your units, and
-tighten the tolerance if necessary.
-
-A looser tolerance such as `1e-6` needs fewer sweeps and suits tables in which
-such gaps are immaterial. Tolerances below about `1e-14` may be unattainable in
-double precision and end in a convergence error. Slowly converging, nearly
-decomposable tables may need a looser tolerance or a higher sweep limit.
-`error` is the maximum of the individually scaled gaps; `seed_error` is the
-same for the supplied seed, before fixed values are installed. The comparison
-uses unrounded gaps and cutoffs; reported errors are rounded.
-
-The row and column checks apply to `f.x`. Restoring soft observations with
-`update=true` can change the margins of `f.data`. Exact accounting margins
-do not measure predictive accuracy. The native signed sweeps follow
-[Temurshoev, Miller & Bouwmeester (2013)](https://doi.org/10.1080/09535314.2012.746645).
+MIT License — see the [LICENSE](LICENSE) file.

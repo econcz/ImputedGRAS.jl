@@ -19,7 +19,8 @@ end
     a, r, c = [4 -1 3; 1 -5 -2], [13.75,-8.5], [8.5,-5.25,2]
     x = [8 -0.25 6; 0.5 -5 -4]
     cases = ((a,r,c,x),
-             ([4 -1 3; 1 5 -2], [13.75,1.5], [8.5,4.75,2], [8 -0.25 6; 0.5 5 -4]),
+             ([4 -1 3; 1 5 -2], [13.75,1.5], [8.5,4.75,2],
+              [8 -0.25 6; 0.5 5 -4]),
              ([1 0 2; 3 4 0], [4,15], [5,12,2], [2 0 2; 3 12 0]),
              (a',c,r,x'))
     worst = zeros(3)
@@ -60,7 +61,8 @@ end
         g = gras([L 1], [L], [L,1])
         @test (g.row_error, g.error) == (1, 1/L)
     end
-    @test_throws IGRASError gras([2.0^55 1], [2.0^55], [2.0^55,1]; tolerance=2.0^-60)
+    @test_throws IGRASError gras([2.0^55 1], [2.0^55], [2.0^55,1];
+                                 tolerance=2.0^-60)
 end
 
 @testset "exact projections and intermediate overflow" begin
@@ -78,7 +80,8 @@ end
     # These ratios exceed Float64, but the cells are representable.
     tiny = 2.0^-1023
     for (a,b) in ((tiny,4.), (-4.,-tiny))
-        @test gras(fill(a,2,2), fill(2b,2), fill(2b,2); iterations=1).x == fill(b,2,2)
+        @test gras(fill(a,2,2), fill(2b,2), fill(2b,2);
+                   iterations=1).x == fill(b,2,2)
     end
     # A redundant 1/4 multiplier would erase the smallest positive cell.
     t = nextfloat(0.0)
@@ -131,7 +134,8 @@ end
     g = gras([x;;], [b], [b]; tolerance=t)
     @test (g.seed_error, g.iterations, g.error) == (t, 1, 0)
     @test_throws "grand totals" gras([x;;], [x], [b]; tolerance=t)
-    @test_throws "empty support" gras([x;;], [b], [b]; tolerance=t, bounds=(x,x))
+    @test_throws "empty support" gras([x;;], [b], [b]; tolerance=t,
+                                      bounds=(x,x))
     @test gras([-3.5;;], [-5], [-5]; tolerance=.3).iterations == 1
     @test gras([5.5;;], [5], [5]; tolerance=.1).iterations == 0
     t = 2.0^-46
@@ -149,7 +153,8 @@ end
                     (iterations=1.5,), (bounds=(0,1),), (bounds=(2,1),))
         @test_throws IGRASError gras([1;;], [2], [2]; options...)
     end
-    @test_throws "in 1 sweeps at tolerance 1.0e-10" gras([1 0 2; 3 4 0], [4,15], [5,12,2]; iterations=1)
+    @test_throws "in 1 sweeps at tolerance 1.0e-10" gras(
+        [1 0 2; 3 4 0], [4,15], [5,12,2]; iterations=1)
 end
 
 @testset "two genuinely unknown cells" begin
@@ -164,7 +169,8 @@ end
     @test f.x ≈ gras(base.x, opts.b_row, opts.b_col; tolerance=1e-12).x
     @test f.data ≈ [2.59 -2.53 3.59; 1 -4.91 -2.2]
     @test summary(f).gras === f.gras
-    println("Analytic seed, cell, margin, scaled: ", [se; check(f.gras, opts.b_row, opts.b_col, x)])
+    println("Analytic seed, cell, margin, scaled: ",
+            [se; check(f.gras, opts.b_row, opts.b_col, x)])
     base.replaced[1,1] = true  # Even a finite substitute must be refused.
     @test_throws "replaced" ImputedGRAS._seed(base)
     for bad in ((i=2,), (j=2,), (symmetric=true,), (Z=ones(6,1),),
@@ -214,14 +220,16 @@ end
     g = gras(a, o.b_row, o.b_col; tolerance=1e-12)
     @test f.x == g.x == f.data && f.x_seed == a
     @test f.x ≈ [8 -0.25 6; 0.5 -5 -4]
-    @test all(isnothing, (f.fit, f.full, f.model, f.replaced, f.sweeps, f.converged, f.check))
+    @test all(isnothing, (f.fit, f.full, f.model, f.replaced, f.sweeps,
+                          f.converged, f.check))
     @test summary(f).seed === nothing
     @test occursin("no imputation", sprint(show, MIME"text/plain"(), f))
     z = igras(b_row=[1,1], b_col=[1,1], ival=[5 1; 1 5], impute=false,
               zero_diagonal="exact", ibounds=v -> (0,2))
     @test z.x == [0 1; 1 0]
-    for bad in ((alpha=1,), (i=1,), (j=1,), (update=true,), (zero_diagonal=true,),
-                (preestimation=identity,), (postestimation=identity,))
+    for bad in ((alpha=1,), (i=1,), (j=1,), (update=true,),
+                (zero_diagonal=true,), (preestimation=identity,),
+                (postestimation=identity,))
         @test_throws "accepts no solver" igras(; o..., ival=a, bad...)
     end
     @test_throws "must be complete" igras(; o..., ival=[4 missing 3; 1 -5 -2])
@@ -232,9 +240,12 @@ end
 @testset "missed small total" begin
     s = 1e9
     a = [s -s+0.0625; -s s-0.0625]
-    g = @test_logs (:warn, r"row 1 misses its target -0.01 by 0.0725.*size: 2") gras(a, [-0.01,0.01], [0,0])
+    g = @test_logs((:warn,
+                    r"row 1 misses its target -0.01 by 0.0725.*size: 2"),
+                   gras(a, [-0.01,0.01], [0,0]))
     @test g.x == a && g.iterations == 0
-    @test_logs (:warn, r"misses its target") igras(b_row=[-0.01,0.01], b_col=[0,0], ival=a, impute=false)
+    @test_logs (:warn, r"misses its target") igras(
+        b_row=[-0.01,0.01], b_col=[0,0], ival=a, impute=false)
     g = @test_logs gras(a, [-0.01,0.01], [0,0]; tolerance=1e-12)
     @test g.row_error < 1e-6
     @test_logs gras(a, [0,0], [0,0])
