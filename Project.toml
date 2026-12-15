@@ -1,0 +1,17 @@
+name = "ImputedGRAS"
+uuid = "bf7a64fb-e7de-4205-9b56-6f462930cbc3"
+authors = ["Ilya Bolotov <29724411+econcz@users.noreply.github.com>"]
+version = "1.0.0"
+
+[deps]
+TMPinvi = "00ef7d38-6d78-4d63-b1ef-b8cf0ce78854"
+
+[compat]
+TMPinvi = "1"
+julia = "1.10"
+
+[extras]
+Test = "8dfed614-e22c-5e08-85e1-65c5234f0b40"
+
+[targets]
+test = ["Test"]
