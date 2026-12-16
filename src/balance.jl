@@ -356,6 +356,15 @@ multiplier so that a margin and its negative round alike. For subnormal
 cells or a stalled table, successive singletons may be resolved directly,
 but only if every sign and both sets of margins then match exactly.
 
+# Limitations
+
+A balanced table meets its totals but is not thereby a better estimate of
+the true table. Only fixed cells and an exact zero diagonal are imposed
+during balancing; other bounds are checked on the result. A total that needs
+a cell that is zero in the seed cannot be met. Small totals of large cells
+are met only to the precision of the cells, and nearly decomposable tables
+can need many thousands of sweeps.
+
 # Arguments
 - `seed`: a complete real matrix; the starting table. Zeros are
   structural and the signs of nonzero cells are kept.

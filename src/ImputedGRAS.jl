@@ -184,6 +184,14 @@ seed (with `r=1, alpha=1`) is `[4 -1.21 5; 1.1 -5 -2]`. Its first row adds
 up to 7.79 instead of 8.9; GRAS returns `[4.4 -1 5.5; 1 -5 -2.2]`, which
 meets every total.
 
+# Applications
+
+Typical applications are the updating of input-output tables and social
+accounting matrices to new totals (pure GRAS with the base-year table as the
+seed), the completion of partially observed supply and use tables, regional
+tables and trade matrices, and the raking of contingency tables. For a
+nonnegative seed GRAS is classical RAS, i.e. iterative proportional fitting.
+
 # Keywords
 - `b_row`, `b_col`: real vectors of the row and column totals (required).
   Their sums must agree.
