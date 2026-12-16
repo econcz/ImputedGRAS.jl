@@ -311,6 +311,22 @@ is `[8 -0.25 6; 0.5 -5 -4]`, i.e. row factors `(4, 1)` and column factors
 `(0.5, 1, 0.5)`: ``4 \\cdot 4 \\cdot 0.5 = 8`` and
 ``-1 / (4 \\cdot 1) = -0.25``.
 
+# Formal statement
+
+Let p_ij = max(a_ij, 0) and n_ij = max(-a_ij, 0) be the positive and
+negative parts of the free cells of the seed, and let the row and column
+targets be net of the fixed cells. GRAS returns x_ij = r_i s_j p_ij - n_ij /
+(r_i s_j) with multipliers r_i, s_j > 0 such that every row and column meets
+its target; this solution minimizes the information loss sum |a_ij| z_ij
+ln(z_ij / e), z_ij = x_ij / a_ij (Temurshoev, Miller and Bouwmeester, 2013).
+Each sweep solves P z - N / z = t for every row and then every column, with
+P and N the current positive and negative masses of the line and t its
+target: z = (t + sqrt(t^2 + 4 P N)) / (2 P), or z = -N / t if P = 0. For a
+nonnegative seed the method reduces to classical RAS, i.e. iterative
+proportional fitting (Deming and Stephan, 1940), which preserves every odds
+ratio of the seed; GRAS extends it to tables with negative cells (Junius and
+Oosterhaven, 2003).
+
 # Stopping and precision
 
 The seed is checked at sweep zero and after every full sweep. A row or
@@ -322,14 +338,14 @@ therefore relative to the size of the data, whatever its units.
 **A small net total of large cells can be missed completely or have the
 opposite sign**, even when the seed is returned unchanged: with cells
 near ``10^6`` and a target near zero, the gap can reach about ``10^{-4}``
-at the default `1e-10` and about 1 at `1e-6`. A warning is logged when a nonzero target is missed by at
-least its own size. Check `row_error` and `col_error` against the
-precision needed in your units and tighten the tolerance if such totals
-matter. Looser values such as `1e-6` need fewer sweeps; values below
-about `1e-14` may be unattainable in `Float64`. Nearly decomposable
-tables converge slowly and may need more sweeps or a looser tolerance.
-The comparison uses unrounded gaps and cutoffs; reported errors are
-rounded.
+at the default `1e-10` and about 1 at `1e-6`. A warning is logged when a
+nonzero target is missed by at least its own size. Check `row_error`
+and `col_error` against the precision needed in your units and tighten
+the tolerance if such totals matter. Looser values such as `1e-6` need
+fewer sweeps; values below about `1e-14` may be unattainable in
+`Float64`. Nearly decomposable tables converge slowly and may need more
+sweeps or a looser tolerance. The comparison uses unrounded gaps and
+cutoffs; reported errors are rounded.
 
 # Rounding safeguards
 

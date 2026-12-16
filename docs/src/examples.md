@@ -286,69 +286,75 @@ TMPinvi: full true  replaced cells 0
 - At the default tolerance the largest row gap is 4e-10, against a tolerance of 1e-10 × 5.5 (the largest cell of row 1).
 - `f.sweeps` and `f.converged` describe the TMPinvi fit (they are `nothing` for a full fit); the GRAS sweeps are in `f.gras`.
 
-## [8. A Larger Table: Hair and Eye Color](@id 8-a-larger-table-hair-and-eye-color)
+## [8. A Larger Table: Occupational Mobility](@id 8-a-larger-table-occupational-mobility)
 
-The classical contingency table of hair and eye color of 592 statistics students (Snee, 1974), entered from R's `HairEyeColor` dataset, is used in two ways. In (a), the table of the male students serves as the seed and is rebalanced to the hair and eye totals of the female students; since every cell is positive, GRAS coincides here with classical RAS (iterative proportional fitting). In (b), four cells of the female table are treated as unknown and estimated from the totals and the remaining cells.
+The 8 × 8 table of father's (origin) by son's (destination) occupational status in a British sample (Glass, 1954; Goodman, 1979), entered from R's `occupationalStatus` dataset, is used in two ways. In (a), the table is standardized to uniform margins (Mosteller, 1968): every row and column is rescaled to the same total, so that the result displays the association between origin and destination free of the marginal distributions. Since no cell is negative, GRAS coincides here with classical RAS (iterative proportional fitting). In (b), the four cells of classes 1 and 2 on the diagonal block are treated as unknown and estimated from the totals and the remaining cells, with nonnegativity bounds.
 
 ```julia
 using ImputedGRAS
 
-# Hair (rows: Black, Brown, Red, Blond) and eye color (columns: Brown,
-# Blue, Hazel, Green) of 592 statistics students (Snee, 1974); the same
-# data as R's HairEyeColor
-male   = [32.0 11 10  3; 53 50 25 15; 10 10 7 7;  3 30 5 8]
-female = [36.0  9  5  2; 66 34 29 14; 16  7 7 7;  4 64 5 8]
+# intergenerational occupational mobility in Britain: father's status
+# (origin, rows) by son's status (destination, columns), 8 classes
+# (Glass, 1954; Goodman, 1979); R's occupationalStatus
+a = [50.0 19  26   8  7  11   6   2;
+     16   40  34  18 11  20   8   3;
+     12   35  65  66 35  88  23  21;
+     11   20  58 110 40 183  64  32;
+      2    8  12  23 25  46  28  12;
+     12   28 102 162 90 554 230 177;
+      0    6  19  40 21 158 143  71;
+      0    3  14  32 15 126  91 106]
 rows(x) = vec(sum(x; dims = 2))
 cols(x) = vec(sum(x; dims = 1))
 
-# (a) pure GRAS (here classical RAS): the male table is rebalanced to
-# the hair and eye totals of the female students
-g = gras(male, rows(female), cols(female))
-println("male table rebalanced to the female totals:")
-display(round.(g.x; digits = 2))
+# (a) pure GRAS (here classical RAS): standardize the table to uniform
+# margins (Mosteller, 1968), so that only its association structure
+# remains
+u = fill(sum(a) / 8, 8)
+g = gras(a, u, u)
+println("table standardized to uniform margins:")
+display(round.(g.x; digits = 1))
 println("sweeps: ", g.iterations)
 
 # RAS keeps every odds ratio of the seed
-odds(x) = x[1, 1] * x[2, 2] / (x[1, 2] * x[2, 1])
-println("odds ratio Black/Brown x Brown/Blue: seed ",
-        round(odds(male); digits = 4), "  balanced ",
-        round(odds(g.x); digits = 4))
+odds(x) = x[2, 2] * x[7, 7] / (x[2, 7] * x[7, 2])
+println("odds ratio of classes 2 and 7: seed ", round(odds(a); digits = 4),
+        "  standardized ", round(odds(g.x); digits = 4))
 
-# (b) imputation: four cells of the female table are unknown
-v = copy(female)
-v[[1, 4], [3, 4]] .= NaN
-f = igras(; b_row = rows(female), b_col = cols(female), ival = v,
-          r = 1, alpha = 1)
-println("imputed and balanced female table:")
-display(round.(f.x; digits = 2))
+# (b) imputation: the cells of classes 1 and 2 on the diagonal block
+# are unknown; the counts are bounded below by zero
+v = copy(a)
+v[1:2, 1:2] .= NaN
+f = igras(; b_row = rows(a), b_col = cols(a), ival = v, r = 1, alpha = 1,
+          bounds = (0, nothing))
 println("unknown cells, estimated vs. observed:")
-display([round.(f.x[isnan.(v)]; digits = 2) female[isnan.(v)]])
+display([round.(f.x[isnan.(v)]; digits = 2) a[isnan.(v)]])
+println("GRAS sweeps: ", f.gras.iterations)
 ```
 
 Output:
 
 ```text
-male table rebalanced to the female totals:
-4×4 Matrix{Float64}:
- 34.23   8.2    7.65   1.92
- 66.09  43.45  22.29  11.17
- 14.15   9.86   7.08   5.91
-  7.53  52.49   8.98  12.0
-sweeps: 14
-odds ratio Black/Brown x Brown/Blue: seed 2.7444  balanced 2.7444
-imputed and balanced female table:
-4×4 Matrix{Float64}:
- 36.0   9.0   3.5   3.5
- 66.0  34.0  29.0  14.0
- 16.0   7.0   7.0   7.0
-  4.0  64.0   6.5   6.5
+table standardized to uniform margins:
+8×8 Matrix{Float64}:
+ 253.7   69.6  57.8  14.2   21.2   8.4    8.3    4.0
+  88.5  159.8  82.4  34.9   36.3  16.7   12.0    6.6
+  38.1   80.3  90.5  73.6   66.3  42.3   19.8   26.3
+  28.1   36.9  65.0  98.7   61.0  70.7   44.4   32.3
+  15.8   45.7  41.6  63.8  117.9  55.0   60.0   37.5
+  13.0   21.9  48.4  61.6   58.2  90.7   67.6   75.7
+   0.0   14.6  28.0  47.2   42.1  80.4  130.5   94.4
+   0.0    8.3  23.5  43.1   34.3  73.0   94.6  160.5
+sweeps: 28
+odds ratio of classes 2 and 7: seed 119.1667  standardized 119.1667
 unknown cells, estimated vs. observed:
 4×2 Matrix{Float64}:
- 3.5  5.0
- 6.5  5.0
- 3.5  2.0
- 6.5  8.0
+ 36.25  50.0
+ 29.75  16.0
+ 32.75  19.0
+ 26.25  40.0
+GRAS sweeps: 0
 ```
 
-- The balanced table in (a) has the female totals and the odds ratios of the male table: the odds ratio of black versus brown hair and brown versus blue eyes is 2.7444 in both. RAS imposes the totals and retains the association structure of the seed ([Relation to RAS and Iterative Proportional Fitting](@ref relation-to-ras-and-iterative-proportional-fitting)).
-- In (b), the four unknown cells form a 2 × 2 block whose row and column totals are implied by the totals and the observed cells. TMPinvi distributes them evenly (3.5 and 6.5), since the available information does not identify the interaction within the block; the observed values are 5, 2, 5 and 8. The totals and the observed cells are reproduced, but no method can recover such an interaction from the totals alone.
+- The standardized table has uniform totals and the odds ratios of the original table: the odds ratio of classes 2 and 7 is 119.1667 in both. RAS imposes the totals and retains the association structure of the seed ([Relation to RAS and Iterative Proportional Fitting](@ref relation-to-ras-and-iterative-proportional-fitting)); the two zero cells of the seed remain zero.
+- In (b), the TMPinvi seed already meets the totals, so GRAS stops at sweep 0. The estimates reproduce the totals of the block but not its strong diagonal (36.25 and 26.25 against the observed 50 and 40): the totals alone do not identify the interaction within the block, and the seed spreads it evenly.

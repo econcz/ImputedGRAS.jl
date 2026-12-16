@@ -55,9 +55,13 @@ Bolotov, I. (2025). CLSP: Linear Algebra Foundations of a Modular Two-Step Conve
 
 Deming, W. E., & Stephan, F. F. (1940). On a least squares adjustment of a sampled frequency table when the expected marginal totals are known. *The Annals of Mathematical Statistics*, *11*(4), 427–444. [https://doi.org/10.1214/aoms/1177731829](https://doi.org/10.1214/aoms/1177731829)
 
+Glass, D. V. (Ed.). (1954). *Social Mobility in Britain*. Routledge & Kegan Paul.
+
+Goodman, L. A. (1979). Simple models for the analysis of association in cross-classifications having ordered categories. *Journal of the American Statistical Association*, *74*(367), 537–552. [https://doi.org/10.1080/01621459.1979.10481650](https://doi.org/10.1080/01621459.1979.10481650)
+
 Junius, T., & Oosterhaven, J. (2003). The solution of updating or regionalizing a matrix with both positive and negative entries. *Economic Systems Research*, *15*(1), 87–96. [https://doi.org/10.1080/0953531032000056954](https://doi.org/10.1080/0953531032000056954)
 
-Snee, R. D. (1974). Graphical display of two-way contingency tables. *The American Statistician*, *28*(1), 9–12. [https://doi.org/10.1080/00031305.1974.10479053](https://doi.org/10.1080/00031305.1974.10479053)
+Mosteller, F. (1968). Association and estimation in contingency tables. *Journal of the American Statistical Association*, *63*(321), 1–28. [https://doi.org/10.1080/01621459.1968.11009219](https://doi.org/10.1080/01621459.1968.11009219)
 
 Stone, R. (1961). *Input–Output and National Accounts*. Organisation for European Economic Co-operation.
 

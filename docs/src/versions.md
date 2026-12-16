@@ -22,5 +22,5 @@ Documentation and layout only; numerical results are unchanged.
 
 - This documentation site in the layout of the sibling packages, with a plain-language account of imputation and GRAS, a worked example and runnable examples with their output.
 - Detailed docstrings for `igras`, `gras`, the result types and `IGRASError`, with the full list of messages.
-- Sections on the relation of GRAS to RAS and iterative proportional fitting and on its applications, and Example 8 with the hair and eye color data (Snee, 1974).
+- Sections on the relation of GRAS to RAS and iterative proportional fitting and on its applications, and Example 8 with the occupational mobility table of Glass (1954).
 - Code wrapped at 80 columns; comments in US English.
