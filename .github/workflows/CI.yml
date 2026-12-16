@@ -38,6 +38,10 @@ jobs:
         with:
           version: ${{ matrix.version }}
       - uses: julia-actions/cache@v2
-      # NOTE: TMPinvi, TMPinv and CLSPModels must be registered in General.
+      - name: Use the submitted TMPinvi commit until registration
+        if: vars.TMPINVI_REV != ''
+        env:
+          TMPINVI_REV: ${{ vars.TMPINVI_REV }}
+        run: julia --project=. -e 'using Pkg; Pkg.add(url="https://github.com/econcz/TMPinvi.jl.git", rev=ENV["TMPINVI_REV"])'
       - uses: julia-actions/julia-buildpkg@v1
       - uses: julia-actions/julia-runtest@v1
