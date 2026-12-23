@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width, initial-scale=1.0"/><meta name="referrer" content="no-referrer"/><title>Examples · ImputedGRAS.jl</title><meta name="title" content="Examples · ImputedGRAS.jl"/><meta property="og:title" content="Examples · ImputedGRAS.jl"/><meta property="twitter:title" content="Examples · ImputedGRAS.jl"/><meta name="description" content="Documentation for ImputedGRAS.jl."/><meta property="og:description" content="Documentation for ImputedGRAS.jl."/><meta property="twitter:description" content="Documentation for ImputedGRAS.jl."/><meta property="og:url" content="https://econcz.github.io/ImputedGRAS.jl/examples/"/><meta property="twitter:url" content="https://econcz.github.io/ImputedGRAS.jl/examples/"/><link rel="canonical" href="https://econcz.github.io/ImputedGRAS.jl/examples/"/><script data-outdated-warner src="../assets/warner.js"></script><link href="https://cdnjs.cloudflare.com/ajax/libs/lato-font/3.0.0/css/lato-font.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/juliamono/0.63.2/juliamono.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/fontawesome.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/solid.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/brands.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.8/katex.min.css" rel="stylesheet" type="text/css"/><script>documenterBaseURL=".."</script><script src="https://cdnjs.cloudflare.com/ajax/libs/require.js/2.3.6/require.min.js" data-main="../assets/documenter.js"></script><script src="../search_index.js"></script><script src="../siteinfo.js"></script><script src="../../versions.js"></script><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../assets/themes/catppuccin-mocha.css" data-theme-name="catppuccin-mocha"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../assets/themes/catppuccin-macchiato.css" data-theme-name="catppuccin-macchiato"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../assets/themes/catppuccin-frappe.css" data-theme-name="catppuccin-frappe"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../assets/themes/catppuccin-latte.css" data-theme-name="catppuccin-latte"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../assets/themes/documenter-dark.css" data-theme-name="documenter-dark" data-theme-primary-dark/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../assets/themes/documenter-light.css" data-theme-name="documenter-light" data-theme-primary/><script src="../assets/themeswap.js"></script></head><body><div id="documenter"><nav class="docs-sidebar"><div class="docs-package-name"><span class="docs-autofit"><a href="../">ImputedGRAS.jl</a></span></div><button class="docs-search-query input is-rounded is-small is-clickable my-2 mx-auto py-1 px-2" id="documenter-search-query">Search docs (Ctrl + /)</button><ul class="docs-menu"><li><a class="tocitem" href="../">Home</a></li><li><a class="tocitem" href="../method/">How iGRAS Works</a></li><li class="is-active"><a class="tocitem" href>Examples</a><ul class="internal"><li><a class="tocitem" href="#1-pure-gras-rebalancing-a-complete-table"><span>1. Pure GRAS: Rebalancing a Complete Table</span></a></li><li><a class="tocitem" href="#2-fixed-cells-an-exact-zero-diagonal-and-bounds"><span>2. Fixed Cells, an Exact Zero Diagonal and Bounds</span></a></li><li><a class="tocitem" href="#3-precision-small-totals-of-large-cells"><span>3. Precision: Small Totals of Large Cells</span></a></li><li><a class="tocitem" href="#4-convergence-and-the-sweep-limit"><span>4. Convergence and the Sweep Limit</span></a></li><li><a class="tocitem" href="#5-update-restoring-the-observed-cells"><span>5. <code>update</code>: Restoring the Observed Cells</span></a></li><li><a class="tocitem" href="#6-hooks-and-callable-bounds"><span>6. Hooks and Callable Bounds</span></a></li><li><a class="tocitem" href="#7-reading-the-diagnostics"><span>7. Reading the Diagnostics</span></a></li><li><a class="tocitem" href="#8-a-larger-table-occupational-mobility"><span>8. A Larger Table: Occupational Mobility</span></a></li></ul></li><li><a class="tocitem" href="../reference/">User Reference</a></li><li><a class="tocitem" href="../troubleshooting/">Troubleshooting and Limitations</a></li><li><a class="tocitem" href="../versions/">Differences and Changes</a></li><li><a class="tocitem" href="../citing/">Citing and License</a></li><li><a class="tocitem" href="../api/">API</a></li></ul><div class="docs-version-selector field has-addons"><div class="control"><span class="docs-label button is-static is-size-7">Version</span></div><div class="docs-selector control is-expanded"><div class="select is-fullwidth is-size-7"><select id="documenter-version-selector"></select></div></div></div></nav><div class="docs-main"><header class="docs-navbar"><a class="docs-sidebar-button docs-navbar-link fa-solid fa-bars is-hidden-desktop" id="documenter-sidebar-button" href="#"></a><nav class="breadcrumb"><ul class="is-hidden-mobile"><li class="is-active"><a href>Examples</a></li></ul><ul class="is-hidden-tablet"><li class="is-active"><a href>Examples</a></li></ul></nav><div class="docs-right"><a class="docs-navbar-link" href="https://github.com/econcz/ImputedGRAS.jl" title="View the repository on GitHub"><span class="docs-icon fa-brands"></span><span class="docs-label is-hidden-touch">GitHub</span></a><a class="docs-navbar-link" href="https://github.com/econcz/ImputedGRAS.jl/blob/main/docs/src/examples.md" title="Edit source on GitHub"><span class="docs-icon fa-solid"></span></a><a class="docs-settings-button docs-navbar-link fa-solid fa-gear" id="documenter-settings-button" href="#" title="Settings"></a><a class="docs-article-toggle-button fa-solid fa-chevron-up" id="documenter-article-toggle-button" href="javascript:;" title="Collapse all docstrings"></a></div></header><article class="content" id="documenter-page"><h1 id="examples"><a class="docs-heading-anchor" href="#examples">Examples</a><a id="examples-1"></a><a class="docs-heading-anchor-permalink" href="#examples" title="Permalink"></a></h1><p>Each example below (and the <a href="../#quick-start">Quick Start</a>) is self-contained; the output shown was produced by running it with ImputedGRAS.jl 1.0.2 and TMPinvi.jl 1.0.0 (Julia 1.13.5, macOS arm64).</p><h2 id="1-pure-gras-rebalancing-a-complete-table"><a class="docs-heading-anchor" href="#1-pure-gras-rebalancing-a-complete-table">1. Pure GRAS: Rebalancing a Complete Table</a><a id="1-pure-gras-rebalancing-a-complete-table-1"></a><a class="docs-heading-anchor-permalink" href="#1-pure-gras-rebalancing-a-complete-table" title="Permalink"></a></h2><p>A complete signed table is rebalanced to new totals, with and without <code>igras</code>.</p><pre><code class="language-julia hljs">using ImputedGRAS
+
+seed  = [4.0 -1 3;
+         1   -5 -2]
+b_row = [13.75, -8.5]
+b_col = [8.5, -5.25, 2]
+
+g = gras(seed, b_row, b_col)                           # balancing only
+h = igras(; b_row, b_col, ival = seed, impute = false) # the same via igras
+
+println(&quot;balanced table:&quot;); display(g.x)
+println(&quot;sweeps: &quot;, g.iterations, &quot;  converged: &quot;, g.converged)
+println(&quot;same table from igras(impute = false): &quot;, g.x == h.x,
+        &quot;  fit: &quot;, h.fit)
+
+# the answer is r_i s_j a_ij for positive and a_ij / (r_i s_j) for
+# negative cells, with row factors r = (4, 1) and s = (0.5, 1, 0.5)
+k = [4, 1] * [0.5, 1, 0.5]&#39;
+println(&quot;check of the factors: &quot;,
+        isapprox(g.x, ifelse.(seed .&gt; 0, seed .* k, seed ./ k)))</code></pre><p>Output:</p><pre><code class="language-text hljs">balanced table:
+2×3 Matrix{Float64}:
+ 8.0  -0.25   6.0
+ 0.5  -5.0   -4.0
+sweeps: 28  converged: true
+same table from igras(impute = false): true  fit: nothing
+check of the factors: true</code></pre><ul><li>The worked example in <a href="../method/#a-worked-example">A Worked Example</a> follows the first sweep of this table.</li><li><code>igras(; ..., impute = false)</code> returns the same table; its <code>fit</code> is <code>nothing</code> because TMPinvi is not called.</li></ul><h2 id="2-fixed-cells-an-exact-zero-diagonal-and-bounds"><a class="docs-heading-anchor" href="#2-fixed-cells-an-exact-zero-diagonal-and-bounds">2. Fixed Cells, an Exact Zero Diagonal and Bounds</a><a id="2-fixed-cells-an-exact-zero-diagonal-and-bounds-1"></a><a class="docs-heading-anchor-permalink" href="#2-fixed-cells-an-exact-zero-diagonal-and-bounds" title="Permalink"></a></h2><p>A 3 × 3 table is balanced with all cells free, with one fixed cell, with an exact zero diagonal and with bounds that the result violates.</p><pre><code class="language-julia hljs">using ImputedGRAS
+
+seed  = [1.0 2 3;
+         4   1 1;
+         2   5 1]
+b_row = [7, 6, 9]
+b_col = [8, 9, 5]
+
+free  = gras(seed, b_row, b_col)
+fixed = Any[(nothing, nothing) for _ in 1:9]
+fixed[3] = (3, 3)                       # x[1, 3] = 3 (row-major position 3)
+held  = gras(seed, b_row, b_col; bounds = fixed)
+zero  = gras(seed, b_row, b_col; zero_diagonal = &quot;exact&quot;)
+
+println(&quot;all cells free:&quot;);       display(round.(free.x; digits = 4))
+println(&quot;x[1, 3] fixed at 3:&quot;);   display(round.(held.x; digits = 4))
+println(&quot;exact zero diagonal:&quot;);  display(round.(zero.x; digits = 4))
+try
+    gras(seed, b_row, b_col; bounds = (0, 5))       # every cell in [0, 5]
+catch e
+    println(typeof(e), &quot;: &quot;, e.msg)
+end</code></pre><p>Output:</p><pre><code class="language-text hljs">all cells free:
+3×3 Matrix{Float64}:
+ 1.3458  2.4565  3.1978
+ 4.207   0.9599  0.8331
+ 2.4472  5.5836  0.9692
+x[1, 3] fixed at 3:
+3×3 Matrix{Float64}:
+ 1.4252  2.5748  3.0
+ 4.1439  0.9358  0.9203
+ 2.4309  5.4894  1.0797
+exact zero diagonal:
+3×3 Matrix{Float64}:
+ 0.0     2.9491  4.0509
+ 5.0509  0.0     0.9491
+ 2.9491  6.0509  0.0
+IGRASError: balanced table violates bounds</code></pre><ul><li>Bounds are given as one <code>(low, high)</code> pair for all cells or a vector with one pair per cell in row-major order, with <code>nothing</code> (or <code>NaN</code>) for an open end; equal ends fix a cell. A vector that mixes <code>nothing</code> and numbers must be a <code>Vector{Any}</code>.</li><li>The bounds <code>(0, 5)</code> are not imposed during balancing: the balanced cell x[3, 2] = 5.58 exceeds 5, so an <code>IGRASError</code> is thrown instead of returning a table.</li></ul><h2 id="3-precision-small-totals-of-large-cells"><a class="docs-heading-anchor" href="#3-precision-small-totals-of-large-cells">3. Precision: Small Totals of Large Cells</a><a id="3-precision-small-totals-of-large-cells-1"></a><a class="docs-heading-anchor-permalink" href="#3-precision-small-totals-of-large-cells" title="Permalink"></a></h2><p>Row 1 nets two cells of about 1e6 to a total of 1. The tolerance is relative to the cells, so a loose tolerance accepts the seed, whose row total is 0.</p><pre><code class="language-julia hljs">using ImputedGRAS, Logging
+
+seed  = [1e6 -1e6;
+         2    3]
+b_row = [1, 5]
+b_col = [1000003, -999997]
+
+# print warnings on standard output, without the source location
+logger = ConsoleLogger(stdout; meta_formatter = (level, args...) -&gt;
+                       (:yellow, string(level, &quot;:&quot;), &quot;&quot;))
+for tol in (1e-10, 1e-4)
+    g = with_logger(logger) do
+        gras(seed, b_row, b_col; tolerance = tol)
+    end
+    println(&quot;tolerance $tol: sweeps $(g.iterations), row sums &quot;,
+            round.(vec(sum(g.x; dims = 2)); digits = 6),
+            &quot;, row_error &quot;, round(g.row_error; sigdigits = 3))
+end</code></pre><p>Output:</p><pre><code class="language-text hljs">tolerance 1.0e-10: sweeps 2, row sums [1.0, 5.0], row_error 4.88e-14
+[ Warn: GRAS: row 1 misses its target 1.0 by 1.0 (nonzero targets missed by at least their own size: 1); tighten the tolerance if such totals matter
+tolerance 0.0001: sweeps 0, row sums [0.0, 5.0], row_error 1.0</code></pre><ul><li>At <code>1e-4</code>, a gap of 1 is within 1e-4 × 1e6 = 100, so the seed is accepted at sweep 0 and a warning reports the missed total. The warning is an ordinary log record (<code>@warn</code>); the example sends it to standard output, so it appears before the result line.</li><li>At the default tolerance the total is met. Always compare <code>row_error</code> and <code>col_error</code> with the precision your totals need.</li></ul><h2 id="4-convergence-and-the-sweep-limit"><a class="docs-heading-anchor" href="#4-convergence-and-the-sweep-limit">4. Convergence and the Sweep Limit</a><a id="4-convergence-and-the-sweep-limit-1"></a><a class="docs-heading-anchor-permalink" href="#4-convergence-and-the-sweep-limit" title="Permalink"></a></h2><p>Too few sweeps for a tight tolerance throw an error; a looser tolerance or more sweeps succeed.</p><pre><code class="language-julia hljs">using ImputedGRAS, Printf
+
+seed  = [4.0 -1 3;
+         1   -5 -2]
+b_row = [13.75, -8.5]
+b_col = [8.5, -5.25, 2]
+
+try
+    gras(seed, b_row, b_col; tolerance = 1e-12, iterations = 5)
+catch e
+    println(typeof(e), &quot;: &quot;, e.msg)
+end
+for (tol, its) in ((1e-4, 1000), (1e-12, 1000))
+    g = gras(seed, b_row, b_col; tolerance = tol, iterations = its)
+    @printf(&quot;tolerance %g: %d sweeps, error %.2e\n&quot;, tol, g.iterations,
+            g.error)
+end</code></pre><p>Output:</p><pre><code class="language-text hljs">IGRASError: GRAS did not converge in 5 sweeps at tolerance 1.0e-12 (error 0.00624029); allow more sweeps or a looser tolerance
+tolerance 0.0001: 11 sweeps, error 5.52e-05
+tolerance 1e-12: 34 sweeps, error 7.38e-13</code></pre><ul><li>The error message gives the scaled error reached; if it keeps shrinking with more sweeps, the table converges slowly rather than not at all.</li></ul><h2 id="5-update-restoring-the-observed-cells"><a class="docs-heading-anchor" href="#5-update-restoring-the-observed-cells">5. <code>update</code>: Restoring the Observed Cells</a><a id="5-update-restoring-the-observed-cells-1"></a><a class="docs-heading-anchor-permalink" href="#5-update-restoring-the-observed-cells" title="Permalink"></a></h2><p>With <code>update = true</code> the completed data keep the observed cells as reported.</p><pre><code class="language-julia hljs">using ImputedGRAS
+
+# observed cells (ival) are soft in TMPinvi: x_seed and x move them,
+# while update = true restores them in data (whose totals then no
+# longer hold)
+v = [2.59 -2.53 3.59;
+     NaN  -4.91 NaN]
+f = igras(; b_row = [8.9, -6.2], b_col = [5.4, -6, 3.3], ival = v,
+          r = 1, alpha = 1, gras_tolerance = 1e-12, update = true)
+
+println(&quot;x (balanced):&quot;); display(round.(f.x; digits = 4))
+println(&quot;data (observed cells restored, imputed cells from x):&quot;)
+display(round.(f.data; digits = 4))
+println(&quot;row sums of x:    &quot;, round.(vec(sum(f.x; dims = 2)); digits = 4))
+println(&quot;row sums of data: &quot;, round.(vec(sum(f.data; dims = 2)); digits = 4))</code></pre><p>Output:</p><pre><code class="language-text hljs">x (balanced):
+2×3 Matrix{Float64}:
+ 4.4  -1.0   5.5
+ 1.0  -5.0  -2.2
+data (observed cells restored, imputed cells from x):
+2×3 Matrix{Float64}:
+ 2.59  -2.53   3.59
+ 1.0   -4.91  -2.2
+row sums of x:    [8.9, -6.2]
+row sums of data: [3.65, -6.11]</code></pre><ul><li>Use <code>x</code> when the totals matter and <code>data</code> when the observed cells must be kept as reported.</li></ul><h2 id="6-hooks-and-callable-bounds"><a class="docs-heading-anchor" href="#6-hooks-and-callable-bounds">6. Hooks and Callable Bounds</a><a id="6-hooks-and-callable-bounds-1"></a><a class="docs-heading-anchor-permalink" href="#6-hooks-and-callable-bounds" title="Permalink"></a></h2><p><code>preestimation</code> completes the prior from outside information, a function <code>ibounds</code> derives sign restrictions from it, and <code>postestimation</code> reports the TMPinvi fit.</p><pre><code class="language-julia hljs">using ImputedGRAS, Printf
+
+function prior!(v)                      # fill the unknown cells with guesses
+    v[2, 1], v[2, 3] = 1.0, -2.0        # in place
+end
+signs(v) = [x &gt; 0 ? (0, nothing) : (nothing, 0) for x in vec(permutedims(v))]
+report(model) = @printf(&quot;TMPinvi fit: %s residual %.1e\n&quot;,
+                        model.status[&quot;step1&quot;], model.residual)
+
+v = [2.59 -2.53 3.59;
+     NaN  -4.91 NaN]
+f = igras(; b_row = [8.9, -6.2], b_col = [5.4, -6, 3.3], ival = v,
+          r = 1, alpha = 1, preestimation = prior!, ibounds = signs,
+          postestimation = report)
+
+println(&quot;x_seed:&quot;); display(round.(f.x_seed; digits = 4))
+println(&quot;x:&quot;);      display(round.(f.x; digits = 4))
+prior!(v)                               # the same guesses, for the check
+println(&quot;signs kept: &quot;, all(sign.(f.x) .== sign.(v)))</code></pre><p>Output:</p><pre><code class="language-text hljs">TMPinvi fit: converged residual 2.7e+00
+x_seed:
+2×3 Matrix{Float64}:
+ 4.0236  -1.2197   4.9903
+ 1.0486  -4.9847  -1.9847
+x:
+2×3 Matrix{Float64}:
+ 4.4384  -1.0142   5.4758
+ 0.9616  -4.9858  -2.1758
+signs kept: true</code></pre><ul><li>The hooks are those of TMPinvi.jl and run once, around the single TMPinvi fit; <code>ibounds</code> replaces <code>bounds</code> in both stages. Bounds are listed in row-major order, hence <code>permutedims(v)</code>.</li><li><code>preestimation</code> edits the processed prior in place; the caller&#39;s <code>v</code> is not changed, so the example applies <code>prior!</code> again for the sign check.</li></ul><h2 id="7-reading-the-diagnostics"><a class="docs-heading-anchor" href="#7-reading-the-diagnostics">7. Reading the Diagnostics</a><a id="7-reading-the-diagnostics-1"></a><a class="docs-heading-anchor-permalink" href="#7-reading-the-diagnostics" title="Permalink"></a></h2><p>The result shows the kind of seed and one GRAS line; the fields give the details.</p><pre><code class="language-julia hljs">using ImputedGRAS, Printf
+
+v = [2.59 -2.53 3.59;
+     NaN  -4.91 NaN]
+f = igras(; b_row = [8.9, -6.2], b_col = [5.4, -6, 3.3], ival = v,
+          r = 1, alpha = 1)                    # default tolerance 1e-10
+show(stdout, MIME(&quot;text/plain&quot;), f); println()
+
+g = f.gras
+println(&quot;converged: &quot;, g.converged, &quot;  sweeps: &quot;, g.iterations)
+@printf(&quot;scaled error: seed %.3g, result %.3g\n&quot;, g.seed_error, g.error)
+@printf(&quot;largest absolute gaps: rows %.1e, columns %.1e\n&quot;,
+        g.row_error, g.col_error)
+println(&quot;TMPinvi: full &quot;, f.full, &quot;  replaced cells &quot;, count(f.replaced))</code></pre><p>Output:</p><pre><code class="language-text hljs">iGRAS: TMPinvi full seed
+GRAS: 18 sweeps, scaled error 0.12471910112359554 -&gt; 6.432270486854004e-11, absolute row/column gaps 3.988007701849483e-10, 6.661338147750939e-16
+converged: true  sweeps: 18
+scaled error: seed 0.125, result 6.43e-11
+largest absolute gaps: rows 4.0e-10, columns 6.7e-16
+TMPinvi: full true  replaced cells 0</code></pre><ul><li><code>summary(f)</code> returns the named tuple <code>(seed, gras)</code>: the TMPinvi summary and the GRAS result; for a reduced model use <code>summary(f, i)</code> for block <code>i</code>.</li><li>At the default tolerance the largest row gap is 4e-10, against a tolerance of 1e-10 × 5.5 (the largest cell of row 1).</li><li><code>f.sweeps</code> and <code>f.converged</code> describe the TMPinvi fit (they are <code>nothing</code> for a full fit); the GRAS sweeps are in <code>f.gras</code>.</li></ul><h2 id="8-a-larger-table-occupational-mobility"><a class="docs-heading-anchor" href="#8-a-larger-table-occupational-mobility">8. A Larger Table: Occupational Mobility</a><a id="8-a-larger-table-occupational-mobility-1"></a><a class="docs-heading-anchor-permalink" href="#8-a-larger-table-occupational-mobility" title="Permalink"></a></h2><p>The 8 × 8 table of father&#39;s (origin) by son&#39;s (destination) occupational status in a British sample (Glass, 1954; Goodman, 1979), entered from R&#39;s <code>occupationalStatus</code> dataset, is used in two ways. In (a), the table is standardized to uniform margins (Mosteller, 1968): every row and column is rescaled to the same total, so that the result displays the association between origin and destination free of the marginal distributions. Since no cell is negative, GRAS coincides here with classical RAS (iterative proportional fitting). In (b), the four cells of classes 1 and 2 on the diagonal block are treated as unknown and estimated from the totals and the remaining cells, with nonnegativity bounds.</p><pre><code class="language-julia hljs">using ImputedGRAS
+
+# intergenerational occupational mobility in Britain: father&#39;s status
+# (origin, rows) by son&#39;s status (destination, columns), 8 classes
+# (Glass, 1954; Goodman, 1979); R&#39;s occupationalStatus
+a = [50.0 19  26   8  7  11   6   2;
+     16   40  34  18 11  20   8   3;
+     12   35  65  66 35  88  23  21;
+     11   20  58 110 40 183  64  32;
+      2    8  12  23 25  46  28  12;
+     12   28 102 162 90 554 230 177;
+      0    6  19  40 21 158 143  71;
+      0    3  14  32 15 126  91 106]
+rows(x) = vec(sum(x; dims = 2))
+cols(x) = vec(sum(x; dims = 1))
+
+# (a) pure GRAS (here classical RAS): standardize the table to uniform
+# margins (Mosteller, 1968), so that only its association structure
+# remains
+u = fill(sum(a) / 8, 8)
+g = gras(a, u, u)
+println(&quot;table standardized to uniform margins:&quot;)
+display(round.(g.x; digits = 1))
+println(&quot;sweeps: &quot;, g.iterations)
+
+# RAS keeps every odds ratio of the seed
+odds(x) = x[2, 2] * x[7, 7] / (x[2, 7] * x[7, 2])
+println(&quot;odds ratio of classes 2 and 7: seed &quot;, round(odds(a); digits = 4),
+        &quot;  standardized &quot;, round(odds(g.x); digits = 4))
+
+# (b) imputation: the cells of classes 1 and 2 on the diagonal block
+# are unknown; the counts are bounded below by zero
+v = copy(a)
+v[1:2, 1:2] .= NaN
+f = igras(; b_row = rows(a), b_col = cols(a), ival = v, r = 1, alpha = 1,
+          bounds = (0, nothing))
+println(&quot;unknown cells, estimated vs. observed:&quot;)
+display([round.(f.x[isnan.(v)]; digits = 2) a[isnan.(v)]])
+println(&quot;GRAS sweeps: &quot;, f.gras.iterations)</code></pre><p>Output:</p><pre><code class="language-text hljs">table standardized to uniform margins:
+8×8 Matrix{Float64}:
+ 253.7   69.6  57.8  14.2   21.2   8.4    8.3    4.0
+  88.5  159.8  82.4  34.9   36.3  16.7   12.0    6.6
+  38.1   80.3  90.5  73.6   66.3  42.3   19.8   26.3
+  28.1   36.9  65.0  98.7   61.0  70.7   44.4   32.3
+  15.8   45.7  41.6  63.8  117.9  55.0   60.0   37.5
+  13.0   21.9  48.4  61.6   58.2  90.7   67.6   75.7
+   0.0   14.6  28.0  47.2   42.1  80.4  130.5   94.4
+   0.0    8.3  23.5  43.1   34.3  73.0   94.6  160.5
+sweeps: 28
+odds ratio of classes 2 and 7: seed 119.1667  standardized 119.1667
+unknown cells, estimated vs. observed:
+4×2 Matrix{Float64}:
+ 36.25  50.0
+ 29.75  16.0
+ 32.75  19.0
+ 26.25  40.0
+GRAS sweeps: 0</code></pre><ul><li>The standardized table has uniform totals and the odds ratios of the original table: the odds ratio of classes 2 and 7 is 119.1667 in both. RAS imposes the totals and retains the association structure of the seed (<a href="../method/#relation-to-ras-and-iterative-proportional-fitting">Relation to RAS and Iterative Proportional Fitting</a>); the two zero cells of the seed remain zero.</li><li>In (b), the TMPinvi seed already meets the totals, so GRAS stops at sweep 0. The estimates reproduce the totals of the block but not its strong diagonal (36.25 and 26.25 against the observed 50 and 40): the totals alone do not identify the interaction within the block, and the seed spreads it evenly.</li></ul></article><nav class="docs-footer"><a class="docs-footer-prevpage" href="../method/">« How iGRAS Works</a><a class="docs-footer-nextpage" href="../reference/">User Reference »</a><div class="flexbox-break"></div><p class="footer-message">Powered by <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> and the <a href="https://julialang.org/">Julia Programming Language</a>.</p></nav></div><div class="modal" id="documenter-settings"><div class="modal-background"></div><div class="modal-card"><header class="modal-card-head"><p class="modal-card-title">Settings</p><button class="delete"></button></header><section class="modal-card-body"><p><label class="label">Theme</label><div class="select"><select id="documenter-themepicker"><option value="auto">Automatic (OS)</option><option value="documenter-light">documenter-light</option><option value="documenter-dark">documenter-dark</option><option value="catppuccin-latte">catppuccin-latte</option><option value="catppuccin-frappe">catppuccin-frappe</option><option value="catppuccin-macchiato">catppuccin-macchiato</option><option value="catppuccin-mocha">catppuccin-mocha</option></select></div></p><hr/><p>This document was generated with <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> version 1.20.0 on <span class="colophon-date" title="Wednesday 23 December 2026 11:51">Wednesday 23 December 2026</span>. Using Julia version 1.13.5.</p></section><footer class="modal-card-foot"></footer></div></div></div></body></html>
