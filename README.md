@@ -53,7 +53,7 @@ round.(f.se; digits = 1)    # [1.1 2 1.9; 0.9 1.2 2; 0.6 1 1]
 The [development documentation](https://econcz.github.io/ImputedGRAS.jl/dev/) follows `main` and describes the method, the examples and every argument:
 
 - [How iGRAS Works](https://econcz.github.io/ImputedGRAS.jl/dev/method/) — in plain terms, a worked example, the two stages, the GRAS step, stopping and precision, zeros, signs, fixed cells and bounds
-- [Uncertain Totals, Subtotals and Standard Errors](https://econcz.github.io/ImputedGRAS.jl/dev/uncertain/) — what is new in version 2.0, the four steps with all formulas, standard errors and intervals, which setting to use, relation to other methods
+- [Uncertain Totals, Subtotals and Standard Errors](https://econcz.github.io/ImputedGRAS.jl/dev/uncertain/) — what is new in version 2.0, the four steps with all formulas, standard errors and intervals, which setting to use, a Monte Carlo comparison, relation to other methods
 - [Examples](https://econcz.github.io/ImputedGRAS.jl/dev/examples/) — pure GRAS, fixed cells and bounds, precision, convergence, `update`, hooks, diagnostics, uncertain totals and a subtotal
 - [User Reference](https://econcz.github.io/ImputedGRAS.jl/dev/reference/) — every keyword and field
 - [Troubleshooting and Limitations](https://econcz.github.io/ImputedGRAS.jl/dev/troubleshooting/) — all messages with their causes and remedies
@@ -62,6 +62,28 @@ The [development documentation](https://econcz.github.io/ImputedGRAS.jl/dev/) fo
 - [API](https://econcz.github.io/ImputedGRAS.jl/dev/api/) — the docstrings
 
 **Precision.** The stopping tolerance is relative to the size of the cells of each row and column. A small net total of large cells can therefore be missed; a warning is logged when a nonzero total is missed by at least its own size. Check `f.gras.row_error` and `f.gras.col_error` against the precision you need.
+
+## Monte Carlo Comparison
+
+**Mean WAPE in percent (lower is better)**
+
+| Case | iGRAS 2.0, huber | iGRAS 2.0, gls | iGRAS 1.0 | GLS balancing | Entropy, three points | Entropy, learned weight | Generalized cross-entropy | KRAS | MKRAS | MR-GRAS |
+|:---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 1. Errors as stated, small | 8.63 | **8.60** | 32.58 | 9.37 | 9.90 | 9.22 | 11.06 | 9.84 | 9.03 | 9.48 |
+| 2. Errors as stated, large | 9.96 | **9.95** | 34.80 | 11.82 | 13.34 | 11.77 | 14.69 | 13.78 | 12.20 | 12.62 |
+| 3. All totals 3 times worse than stated | 11.18 | **11.10** | 39.97 | 11.72 | 18.88 | 11.61 | 20.52 | 19.72 | 17.38 | 17.91 |
+| 4. One total 50% too high | 10.97 | **10.94** | 36.60 | 12.35 | 15.41 | 12.27 | 16.04 | 15.69 | 13.32 | 13.80 |
+| 5. Subtotals 3 times worse than stated | 10.00 | 10.29 | 33.69 | 11.23 | 17.06 | 11.13 | 12.88 | 17.08 | 10.61 | 12.28 |
+| 6. 30% of subtotals wrong by 50% | 10.50 | 12.86 | 33.69 | 13.13 | 23.73 | 13.02 | 12.88 | 23.87 | 10.61 | 15.08 |
+| 7. Exact totals | 8.45 | **8.42** | 32.48 | 8.65 | 9.67 | **8.43** | 10.81 | 9.56 | 8.82 | 9.28 |
+| Draws solved, % (lowest of the cases) | 100 | 100 | 100 | 100 | 100 | 100 | 100 | 99.9 | 100 | 99.7 |
+| Cells with a wrong sign, per table | 0 | 0 | 14.27 | 0.16 | 0 | 0 | 0.04 | 0 | 0 | 0 |
+| Seconds per table, 12 × 12 | 0.047 | 0.048 | 0.078 | 0.00021 | 0.00084 | 0.00062 | 0.00061 | 0.0026 | 0.00056 | 0.0064 |
+| Seconds per table, 30 × 12 | 0.092 | 0.090 | 0.82 | 0.00052 | 0.0022 | 0.0016 | 0.0014 | 0.0027 | 0.00059 | 0.010 |
+
+*Note.* Mean WAPE over the draws that all methods solved; lower is better. `=` marks a tie (the difference from iGRAS 2.0 with `reports = "huber"` is within 2 Monte Carlo standard errors), **bold type** a method that is more accurate than iGRAS 2.0 with `reports = "huber"`. Wrong signs are counted in the tables with negative cells. Seconds: median on one core (Apple M5 Max); for iGRAS 2.0 they include the completion of the older table and the learning from the earlier ones, for the methods below iGRAS 1.0 they do not. Design: a new table is estimated from an older table with missing cells, three earlier tables, and totals and subtotals with errors; 10,240 draws, seed 62000000, December 26, 2026, rigras 2.0.0 on R 4.5.3. Results on simulated tables need not hold for a given real table. iGRAS 1.0 is used in one call: it fills in the missing cells from the new totals. In a check with 640 draws of case 1 its WAPE fell from 32.8 to 14.3 when the older table was first completed to its own totals.
+
+The [manual](https://econcz.github.io/ImputedGRAS.jl/dev/uncertain/#monte-carlo-comparison) has more results.
 
 ## Citing
 
