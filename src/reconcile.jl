@@ -322,13 +322,15 @@ function _growth(u, v)
 end
 
 # Errors of a GRAS update g of a table that is known (x): errors and sizes
-# relative to the mean size, and leverages.
+# relative to the mean size, and leverages. A cell that fills its row and its
+# column almost alone follows from their totals (leverage 1 but for rounding):
+# it says nothing about the errors.
 function _update_errors(g, x, skip, B)
     w = vec(abs.(g))
     any(>(0), w) || return zeros(0, 3)
     m = sum(w)/count(>(0), w)
     h = w .* _quad(B, _pinv(_gram(B, w), 1e-10))
-    k = (w .> 0) .& .!vec(skip) .& (h .< 1 - 1e-12)
+    k = (w .> 0) .& .!vec(skip) .& (h .< 1 - 1e-8)
     u = vec(g .- x)
     u[abs.(u) .<= 1e-12 .* w] .= 0
     [u ./ m w ./ m h][k, :]
