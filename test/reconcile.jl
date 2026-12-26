@@ -1,5 +1,5 @@
 # Version 2.0: older totals, uncertain totals, subtotals, standard errors.
-# cases.csv is shared by all ports: inputs and results of 19 calls made with
+# cases.csv is shared by all ports: inputs and results of 25 calls made with
 # the R package, one value per line (k: earlier table, i: row, j: column).
 using LinearAlgebra, Random
 
@@ -55,13 +55,14 @@ function near(a, b, tol=1e-9)
 end
 
 @testset "saved cases of version 2.0" begin
-    @test length(SAVED) == 19
+    @test length(SAVED) == 25
     for (case, (args, out)) in SAVED
         f = igras(; args...)
         if startswith(case, "version1")
             @test f.reconcile === f.se === f.lower === f.upper === nothing
         else
             @test f.reconcile isa Reconciliation
+            @test iszero.(f.x) == iszero.(out["x"])
         end
         for (name, v) in out
             part = split(name, '_')
@@ -128,16 +129,16 @@ end
                            1e-10, B)
         t = total.estimate
         y = vec(IG._update(reshape(z, 5, 4), t[1:5], t[6:9], 1e-12, 20000))
-        cov, om = IG._Covariance(abs.(y), total, B), .1 .* abs.(y)
+        cov = IG._covariance(abs.(y), total, B)
+        parts = (cov.update(.1 .* abs.(y)), cov.totals)
         L = 1.0 .* (rand(rng, 3, 20) .< .3)
         L[:, 1] .= 1
         se = map(0:3) do m
             M = L[1:m, :]
-            now = IG._subtotals(y, om, v -> IG._times(cov, om, v), M,
-                                M*y .+ .1 .* randn(rng, m), fill(.1, m),
-                                fill(-Inf, 20), fill(Inf, 20), "gls")
-            IG._standard_errors(om, cov, nothing, M, now.K, now.s1, total.S,
-                                B)
+            now = IG._subtotals(y, parts, M, M*y .+ .1 .* randn(rng, m),
+                                fill(.1, m), fill(-Inf, 20), fill(Inf, 20),
+                                "gls")
+            IG._standard_errors(parts, M, now.K, now.s1, B, now.exact)
         end
         @test all(all(se[m+1].cell .<= se[m].cell .+ 1e-9) &&
                   all(se[m+1].line .<= se[m].line .+ 1e-9) for m in 1:3)
@@ -149,12 +150,13 @@ end
     z = randexp(rng, 20)
     total = IG._totals(z, IG._of(B, z), fill(.05, 9), [.01, .02], .1, "error",
                        1e-10, B)
-    cov, om = IG._Covariance(z, total, B), .1 .* z
+    cov = IG._covariance(z, total, B)
+    parts = (cov.update(.1 .* z), cov.totals)
     L = 1.0 .* (rand(rng, 4, 20) .< .4)
     b = L*z .* [1, 1.6, .5, 1.02]
     s = .05 .* b
-    fit(start) = IG._subtotals(z, om, v -> IG._times(cov, om, v), L, b, s,
-                               1e-4 .* z, fill(Inf, 20), "huber", start)
+    fit(start) = IG._subtotals(z, parts, L, b, s, 1e-4 .* z, fill(Inf, 20),
+                               "huber", start)
     f = fit(s.^2)
     @test any(f.s1 .> s.^2)
     @test near(s.^2 ./ f.s1, min.(1, 1.345 .* s ./ abs.(b .- L*f.x)), 1e-5)
@@ -167,7 +169,7 @@ end
     for _ in 1:30
         A = randn(rng, 8, 8)
         V, x0 = A'A, randn(rng, 8)
-        x, held = IG._limited(x0, lo, hi, tol, p -> V[:, p])
+        x, held = IG._limited(x0, lo, hi, tol, p -> V[:, p], 1e-10 .* diag(V))
         @test all(lo .- 1e-9 .<= x .<= hi .+ 1e-9)
         # x = x0 + V nu: nu > 0 at lower, < 0 at upper limits, 0 elsewhere
         nu = V \ (x .- x0)
@@ -177,7 +179,8 @@ end
     end
     V = [1.0 -1; -1 1]
     @test_throws "no table meets" IG._limited(zeros(2), ones(2), fill(2.0, 2),
-                                              fill(1e-12, 2), p -> V[:, p])
+                                              fill(1e-12, 2), p -> V[:, p],
+                                              fill(1e-10, 2))
 end
 
 @testset "wrong inputs of version 2.0" begin
@@ -220,6 +223,36 @@ end
     ival[2, 3] = missing
     f = igras(; b_row=r, b_col=c, ival, a_row=r, a_col=c, history)
     @test near(f.x_seed, A, 1e-10)
+end
+
+@testset "small errors beside large cells" begin
+    a = SAVED["rounded_totals"].args
+    q = igras(; a...).reconcile
+    @test all(v -> all(.2 .< v.se .< .3), (q.rows, q.cols, q.subtotals))
+    # Exact totals have no error; the first two subtotals determine each other.
+    q = igras(; a..., se_row=nothing, se_col=nothing).reconcile
+    @test all(iszero, q.rows.se) && all(iszero, q.cols.se)
+    @test near(q.subtotals.se, .29 ./ sqrt.([2, 2, 1]), 1e-5)
+end
+
+@testset "earlier tables without error" begin
+    q = igras(; SAVED["exact_history"].args...).reconcile
+    @test q.a == q.b == 0
+    @test any(contains("phi was set to its lower limit"), q.notes)
+end
+
+@testset "contradictions of exact information" begin
+    a = SAVED["exact_subtotals"].args
+    sub, b_sub = copy(a.sub), copy(a.b_sub)
+    sub[2, :] = 1:20 .> 15
+    b_sub[2] = 1.1*a.b_row[4]
+    message = "exact subtotal 2 contradicts the totals or the other exact " *
+              "subtotals"
+    @test_throws message igras(; a..., sub, b_sub)
+    line(x...) = reshape(collect(Float64, x), 3, 1)
+    @test_throws IG._NO_TABLE igras(;
+        b_row=[10, 20, 30], b_col=[61], se_col=1, ival=line(9, 21, 29),
+        history=[line(8, 20, 30)], bounds=[NaN 5; NaN NaN; NaN NaN])
 end
 
 @testset "printed reconciliation" begin

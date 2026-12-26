@@ -18,7 +18,7 @@ follows Temurshoev, Miller and Bouwmeester (2013).
 module ImputedGRAS
 
 import TMPinvi
-using LinearAlgebra: I, Symmetric, diag, diagm, dot, eigen
+using LinearAlgebra: I, diag, diagm, dot, svd
 using Logging: NullLogger, with_logger
 using SpecialFunctions: erfinv
 export igras, gras, IGRASResult, GRASResult, Reconciliation, IGRASError
