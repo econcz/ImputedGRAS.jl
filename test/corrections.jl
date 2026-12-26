@@ -1,5 +1,5 @@
 # Corrections of version 2.0.2, and rules that cases.csv does not reach.
-# cases2.csv is shared by all ports: inputs and results of 61 calls made with
+# cases2.csv is shared by all ports: inputs and results of 67 calls made with
 # the R package, one value per line (k: earlier table, i: row, j: column).
 # The function near is that of reconcile.jl.
 
@@ -37,7 +37,7 @@ end
 
 @testset "more saved cases" begin
     more = more_cases()
-    @test length(more) == 61
+    @test length(more) == 67
     for (case, args, out) in more
         # The first stage warns if the lines of a table differ by many orders.
         f = Base.CoreLogging.with_logger(Base.CoreLogging.NullLogger()) do
@@ -161,4 +161,81 @@ end
     r, c = sums(x)
     @test_throws("is lost in the rounding of much larger totals",
                  igras(; b_row=r, b_col=c, ival=x, se_row=1e-4, se_col=1e-4))
+end
+
+@testset "rules of the manual that no saved call reaches" begin
+    x = [10.0 15 12 9; 20 25 22 19; 30 35 32 29; 40 5 42 39]
+    by = [0.9, 1, 1.1, 1]
+    sums(z) = vec(sum(z; dims=2)), vec(sum(z; dims=1))
+    r, c = 1.1 .* sums(x)[1], 1.1 .* sums(x)[2]
+    a = (b_row=r, b_col=c, ival=x, se_row=1, se_col=1, history=[x .* by])
+    # Bounds of single cells, which are numbered row by row
+    function limits(cells...)
+        b = fill(NaN, 16, 2)
+        for (k, low, high) in cells
+            b[k, :] = [low, high]
+        end
+        b
+    end
+    # A bound of zero on the wrong side of a cell leaves no room for it.
+    y = copy(x)
+    y[2, 4] = -19
+    signs = (; a..., b_row=1.1 .* sums(y)[1], b_col=1.1 .* sums(y)[2], ival=y,
+             history=[y .* by])
+    right = limits((1, 0, NaN), (8, NaN, 0))
+    @test igras(; signs..., bounds=right).x ≈ igras(; signs...).x rtol=1e-12
+    for wrong in ((8, 0, NaN), (1, NaN, 0))
+        @test_throws("bounds contradict the sign of a cell",
+                     igras(; signs..., bounds=limits(wrong)))
+    end
+    # Without an earlier table the size of the update errors is unknown: a
+    # subtotal or a bound that changes cells needs exact numbers.
+    need = "need at least one earlier table"
+    sure = (; a..., history=nothing, se_row=0, se_col=0, b_sub=[30.0],
+            sub=[ones(1, 2) zeros(1, 14)])
+    half = (; a..., history=nothing, se_row=0.5, se_col=0.5)
+    @test_throws need igras(; sure..., se_sub=0.5)
+    @test_throws need igras(; sure..., se_row=0.5, se_col=0.5)
+    @test_throws need igras(; half..., bounds=limits((1, NaN, 9)))
+    @test sum(igras(; sure...).x[1, 1:2]) ≈ 30
+    @test igras(; half..., bounds=limits((1, NaN, 90))).reconcile.held == 0
+    # A complete row or column must have its older total.
+    known = copy(x)
+    known[[1, 3], 1:2] .= NaN
+    part = (; a..., ival=known, a_row=sums(x)[1], a_col=sums(x)[2])
+    @test all(isfinite, igras(; part...).x)
+    @test_throws("a_row and a_col disagree with the known cells of ival",
+                 igras(; part..., a_row=sums(x)[1] .+ [0, 5, 0, 0],
+                       a_col=sums(x)[2] .+ [0, 0, 5, 0]))
+    # The units of a table do not matter, also if the totals are rescaled.
+    for old in ([x .* by], nothing)
+        large, small = (igras(; b_row=k .* r, b_col=1.02k .* c, ival=k .* x,
+                              history=old === nothing ? nothing : k .* old,
+                              conflict="rescale").x ./ k for k in (1, 1e-3))
+        @test small ≈ large rtol=1e-12
+    end
+    # The balancing step ends at 1e-10, after at most 1000 sweeps, if nothing
+    # else is said.
+    turned = (; a..., b_row=sums(x)[2], b_col=sums(x)[1])
+    f = igras(; turned...).x
+    @test igras(; turned..., gras_tolerance=1e-10, gras_iterations=1000).x == f
+    @test igras(; turned..., gras_tolerance=1e-6).x != f
+    # Cells of one sign cannot add up to zero or to a total of the other sign.
+    @test_throws("row 3 cannot reach the total 0",
+                 igras(; a..., b_row=r .+ r[3] .* [0, 0, -1, 1],
+                       se_row=[1, 1, 0, 1]))
+    y = x .* [1, 1, -1, 1]
+    gap = 0.5 - 1.1*sums(y)[1][3]
+    @test_throws("row 3 cannot reach the total 0.5",
+                 igras(; a..., b_row=1.1 .* sums(y)[1] .+ [0, 0, gap, 0],
+                       b_col=1.1 .* sums(y)[2] .+ gap/4, ival=y,
+                       history=[y .* by], se_row=[1, 1, 0, 1]))
+    # The notes count the updates and the cells at a limit.
+    notes(; change...) = join(igras(; a..., change...).reconcile.notes, " ")
+    @test occursin("rest on 1 earlier update instead of 3", notes())
+    @test occursin("rest on 2 earlier updates instead of 3",
+                   notes(; history=[1.02 .* x .* by, x .* by]))
+    @test occursin("1 cell is at a limit", notes(; bounds=limits((1, NaN, 9))))
+    @test occursin("2 cells are at a limit",
+                   notes(; bounds=limits((1, NaN, 9), (11, NaN, 31))))
 end

@@ -210,16 +210,17 @@ function Base.summary(f::IGRASResult, i=nothing)
 end
 
 # The first-stage fit without rounding noise: a cell of at most 1e-12 of the
-# largest one is zero, unless its known value (prior) is itself that small.
+# largest one gets its known value (prior), if the fit has not changed it, and
+# is zero otherwise.
 function _seed(fit, prior=nothing)
     any(fit.replaced) && _fail("cannot balance a fit with replaced cells")
     x = copy(fit.x)
     none = 1e-12*maximum(abs, x)
     noise = abs.(x) .<= none
-    if prior !== nothing
-        noise .&= isnan.(prior) .| (prior .== 0) .| (abs.(prior) .> none)
-    end
+    prior === nothing && (prior = zero(x))
+    known = noise .& (abs.(x .- prior) .<= none)
     x[noise] .= 0
+    x[known] = prior[known]
     x
 end
 
