@@ -18,7 +18,7 @@ using Pkg; Pkg.test("ImputedGRAS")
 
 ## [What's New in 2.0.0](@id whats-new-in-200)
 
-Version 2.0.0 adds uncertain data and standard errors. Calls written for version 1.0 run the same code as before and return the same results.
+Version 2.0.0 adds uncertain data and standard errors. Calls written for version 1.0 return the same tables as before, up to rounding.
 
 - **Standard errors of the totals** (`se_row`, `se_col`). The totals may disagree and are reconciled before the update.
 - **Subtotals** (`b_sub`, `se_sub`, `sub`). Known sums of any cells, exact or with standard errors. With `reports = "huber"` (default) a subtotal that does not fit loses weight; with `reports = "gls"` the stated errors are taken literally.
@@ -26,4 +26,5 @@ Version 2.0.0 adds uncertain data and standard errors. Calls written for version
 - **Totals of the older table** (`a_row`, `a_col`). Together with earlier tables, the missing cells of the older table are completed to its own totals.
 - **`conflict = "rescale"`** moves exact totals that disagree to their mean.
 - **Bounds** are imposed, not only checked, if one of the new arguments is used.
+- **Rounding noise of the first stage.** Values of at most `1e-12` times the largest cell of the first-stage table are now set to zero, also in calls written for version 1.0. Before, their sign could decide whether a call was solved or stopped with an error.
 - **Documentation.** A chapter on the new method with formulas and advice, Example 9, new messages and limitations, and a longer bibliography.

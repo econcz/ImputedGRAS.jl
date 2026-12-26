@@ -778,9 +778,7 @@ function _older(ival, a_row, a_col, history, b, seed_fit, bounds_of, solver,
             [k ? (0.0, 0.0) : (nothing, nothing) for k in vec(fixed)]
         end
         fit = seed_fit(r[1:nr], r[nr+1:end], hook)
-        Z = copy(_seed(fit))
-        # Rounding noise of the fit in cells that are zero there.
-        Z[abs.(Z) .<= 1e-12*maximum(abs, Z)] .= 0
+        Z = _seed(fit)
         push!(notes, "the missing cells were filled in by TMPinvi from the " *
                      (given ? "older" : "new") * " totals " *
                      (rescaled ? "(rescaled to their mean) " : "") *

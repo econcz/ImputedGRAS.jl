@@ -1,6 +1,6 @@
 # [Uncertain Totals, Subtotals and Standard Errors](@id uncertain-totals-subtotals-and-standard-errors)
 
-This section describes the additions of version 2.0. They start only if one of the arguments `a_row`, `a_col`, `se_row`, `se_col`, `b_sub`, `se_sub`, `sub` or `history` is given, or with `conflict = "rescale"`. All other calls run the code of version 1.0 and return the same results.
+This section describes the additions of version 2.0. They start only if one of the arguments `a_row`, `a_col`, `se_row`, `se_col`, `b_sub`, `se_sub`, `sub` or `history` is given, or with `conflict = "rescale"`. All other calls run the code of version 1.0 and return the same tables up to rounding.
 
 ## [What Is New in Plain Terms](@id what-is-new-in-plain-terms)
 

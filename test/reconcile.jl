@@ -1,5 +1,5 @@
 # Version 2.0: older totals, uncertain totals, subtotals, standard errors.
-# cases.csv is shared by all ports: inputs and results of 27 calls made with
+# cases.csv is shared by all ports: inputs and results of 28 calls made with
 # the R package, one value per line (k: earlier table, i: row, j: column).
 using LinearAlgebra, Random
 
@@ -55,7 +55,7 @@ function near(a, b, tol=1e-9)
 end
 
 @testset "saved cases of version 2.0" begin
-    @test length(SAVED) == 27
+    @test length(SAVED) == 28
     for (case, (args, out)) in SAVED
         f = igras(; args...)
         if startswith(case, "version1")
@@ -85,6 +85,13 @@ end
     f, g = igras(; a...), igras(; a..., reports="gls", level=.5)
     @test f.x == g.x && g.reconcile === nothing
     @test propertynames(summary(g)) == (:seed, :gras)
+end
+
+@testset "rounding noise of the first stage" begin
+    # Before, its sign decided whether this call was solved.
+    a = SAVED["version1_rounding_noise"].args
+    f = igras(; a...)
+    @test iszero.(f.x_seed) == iszero.(f.x) == iszero.(a.ival)
 end
 
 @testset "signs, zeros and exact information" begin

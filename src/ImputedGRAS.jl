@@ -208,7 +208,10 @@ end
 
 function _seed(fit)
     any(fit.replaced) && _fail("cannot balance a fit with replaced cells")
-    copy(fit.x)
+    # Rounding noise of the fit in cells that are zero there.
+    x = copy(fit.x)
+    x[abs.(x) .<= 1e-12*maximum(abs, x)] .= 0
+    x
 end
 
 function _ungrouped(options)
@@ -372,7 +375,7 @@ that is far from all other information loses weight. The earlier tables show
 how much such tables change in one step; with them, every cell gets a standard
 error and an interval. This code runs only if one of these arguments is given,
 or with `conflict="rescale"`. All other calls run the code of version 1.0 and
-return the same results.
+return the same tables up to rounding.
 
 ## The four steps
 
@@ -496,7 +499,7 @@ function igras(; b_row, b_col, ival=nothing, bounds=nothing, ibounds=nothing,
     conflict in ("error", "rescale") ||
         _fail("conflict must be \"error\" or \"rescale\"")
     impute isa Bool || _fail("impute must be true or false")
-    # Without a new keyword the code of version 1.0 runs unchanged.
+    # Without a new keyword the code of version 1.0 runs.
     if conflict == "rescale" ||
        any(!isnothing, (a_row, a_col, se_row, se_col, b_sub, se_sub, sub,
                         history))
