@@ -15,6 +15,7 @@ makedocs(;
     pages = [
         "Home" => "index.md",
         "How iGRAS Works" => "method.md",
+        "Uncertain Totals, Subtotals and Standard Errors" => "uncertain.md",
         "Examples" => "examples.md",
         "User Reference" => "reference.md",
         "Troubleshooting and Limitations" => "troubleshooting.md",

@@ -106,6 +106,8 @@ exceptions raised inside the hooks propagate unchanged.
   exact information is contradictory.
 - `TMPinvi is not used here: …` / `update=true needs missing cells in
   ival`: keywords of the first stage without that stage.
+- `the weights of the subtotals did not settle`: more than 1,000 rounds; use
+  `reports="gls"` and check the subtotals.
 
 **Warning (`@warn` log record)**
 - `GRAS: row … misses its target … by … (nonzero targets missed by at
@@ -127,7 +129,8 @@ include("reconcile.jl")
 
 The result of [`igras`](@ref): the fitted table of the first stage, the
 balanced table, the completed data and the diagnostics of both stages.
-Printing a result shows the kind of seed and the GRAS diagnostics.
+Printing a result shows the kind of seed and the GRAS diagnostics; with the
+keywords of version 2.0 it shows the [`Reconciliation`](@ref).
 
 # Fields
 - `x_seed::Matrix{Float64}`: the seed, i.e. the complete table fitted by
@@ -230,6 +233,12 @@ end
 Impute the missing cells of a table with TMPinvi and balance the whole
 table by generalized RAS (GRAS).
 
+Since version 2.0 the totals may also be estimates. Given the standard
+errors of the totals, known sums of some cells (subtotals) and earlier
+tables, `igras` reconciles these figures, updates the table and returns
+standard errors and intervals. The extended help (`??igras`) has the
+formulas and advice on the settings.
+
 # In plain terms
 
 A table has known row totals `b_row` and column totals `b_col`, some cells
@@ -263,13 +272,16 @@ nonnegative seed GRAS is classical RAS, i.e. iterative proportional fitting.
 
 # Keywords
 - `b_row`, `b_col`: real vectors of the row and column totals (required).
-  Their sums must agree.
+  Exact totals must have the same sum; totals with standard errors may
+  disagree.
 - `ival`: a matrix of soft prior values, with `NaN`, `missing` or
-  `nothing` for the unknown cells; `nothing` by default.
+  `nothing` for the unknown cells; `nothing` by default. With the keywords
+  of version 2.0 it is the table of the older year.
 - `bounds`: one `(low, high)` pair for all cells or one pair per cell in
   row-major order (a vector of pairs or a two-column matrix); `nothing` or
   `NaN` opens an endpoint. The bounds go to TMPinvi and are checked again
-  after balancing; equal finite endpoints fix a cell.
+  after balancing; equal finite endpoints fix a cell. With the keywords of
+  version 2.0 they are imposed on the final table.
 - `ibounds`: bounds that override `bounds`; either a value like `bounds`
   or a function of the processed prior returning one.
 - `preestimation`: a function called with the prior before the fit; it
@@ -290,8 +302,9 @@ nonnegative seed GRAS is classical RAS, i.e. iterative proportional fitting.
   `update` and the soft `zero_diagonal=true` belong to the first stage
   and are errors. `true` by default.
 - `a_row`, `a_col`: the row and column totals of the older table `ival`.
-  They are needed if `ival` has unknown cells and `history` is given. A
-  complete `ival` has its own totals.
+  Give them if `ival` has unknown cells and `history` is given: without
+  them the cells are filled in as in version 1.0 and the earlier tables are
+  not used. A complete `ival` has its own totals.
 - `se_row`, `se_col`: the standard errors of the new totals `b_row` and
   `b_col`, in the units of the table (one number for all is enough). `0` or
   `nothing` means exact.
@@ -332,7 +345,144 @@ round.(f.x; digits=4)                          # [4.4 -1 5.5; 1 -5 -2.2]
 # pure GRAS: balance a complete table
 igras(b_row=[13.75, -8.5], b_col=[8.5, -5.25, 2],
       ival=[4 -1 3; 1 -5 -2], impute=false).x  # [8 -0.25 6; 0.5 -5 -4]
+
+# version 2.0: totals with standard errors that disagree (their sums are
+# 411 and 405), one subtotal and three earlier tables
+years = [[20 90 40; 10 45 100; -4 12 15],
+         [21.3 93 41; 11.7 50.3 102.7; -4.3 12.3 16.3],
+         [23 97.8 43; 11.6 52.4 110.5; -4.6 13.2 18.2]]
+older = [23.8 100.2 48.1; 13 56.1 114; -5.3 15 19.4]
+f = igras(b_row=[191, 189, 31], b_col=[34, 179, 192], ival=older,
+          history=years, se_row=[4, 3, 1], se_col=[1, 2, 2],
+          b_sub=[70], se_sub=[1], sub=[0 0 0 1 1 0 0 0 0])
+round.(f.x; digits=1)   # [25.7 107.3 52.2; 13.3 57 119.4; -5.1 15.6 20.4]
+round.(f.se; digits=1)  # [1.1 2 1.9; 0.9 1.2 2; 0.6 1 1]
 ```
+
+# Extended help
+
+## Uncertain totals and subtotals (version 2.0)
+
+The totals of a new year are often estimates: they contain errors, and their
+two sums differ. The sum of a few cells (a subtotal) may be known, for example
+from a survey, and there may be tables of earlier years. The arguments from
+`a_row` to `history` take all of this into account. A figure with a small
+standard error counts for more than a figure with a large one, and a subtotal
+that is far from all other information loses weight. The earlier tables show
+how much such tables change in one step; with them, every cell gets a standard
+error and an interval. This code runs only if one of these arguments is given,
+or with `conflict="rescale"`. All other calls run the code of version 1.0 and
+return the same results.
+
+## The four steps
+
+Tables are written as vectors of their cells, row by row. The matrix B adds up
+the cells to the row and column totals, the matrix L (`sub`) to the subtotals.
+A negative cell enters with its absolute value and with the opposite sign in B
+and L; a zero stays zero. `M'` is the transpose and `M^+` the pseudoinverse of
+a matrix M.
+
+1. *Complete the older table.* GRAS updates the last earlier table to the
+   totals of the older one (`a_row`, `a_col`); the result is q. The unknown
+   cells of `ival` minimize the sum of `(z - q)^2 / |q|` subject to these
+   totals; known cells and signs are kept. Without earlier tables or without
+   these totals, TMPinvi fills in the cells as in version 1.0. The completed
+   table is z (`x_seed`).
+
+2. *Reconcile the new totals.* b holds the reported totals (rows, then
+   columns), s their standard errors and the diagonal matrix S the squares of
+   s. d is the difference of the two sums. If `d^2 / sum(s^2)` is larger than
+   3.84 (1.96 squared), the stated errors are too small for this difference,
+   and S is multiplied by this ratio (`factor`).
+
+   w is `|z|` scaled to the mean of the two new sums, `m = B w` and
+   `H = B diag(w) B'`. The last earlier table and the older one show the
+   variances of the logarithmic growth of the row totals and of the column
+   totals (the squares of `tau`, on the diagonal of T) and the size of the
+   errors of an update (`phi`). With `V0 = H T H + phi H` and `Q = (V0 + S)^+`
+   the common growth is `g = m'Q b / (m'Q m)` and the reconciled totals are
+   `b^ = g m + V0 Q (b - g m)`: a compromise between the older totals times g
+   and the reported ones.
+
+   Exact totals that agree are not changed. Exact totals that disagree are an
+   error, unless `conflict="rescale"` moves both sums to their mean. Without
+   earlier tables the estimate only closes the gap, in proportion to the
+   variances.
+
+3. *Update the table.* [`gras`](@ref) balances z to `b^`. The result is y.
+
+4. *Combine the table with the subtotals.* c holds the reported subtotals, the
+   diagonal matrix U their squared standard errors (their errors are taken as
+   independent) and V the covariance matrix of the errors of y (a cell changes
+   with the variance `phi |y|`, the totals have the errors of step 2, and GRAS
+   is replaced by its linear approximation). The final table is
+   `x = y + K (c - L y)` with `K = V L' (L V L' + U)^+`. Every cell keeps its
+   sign, and `bounds` are imposed.
+
+   With `reports="huber"` the variance `u^2` of a subtotal at the distance e
+   from the final table is replaced by `u^2 max(1, |e| / (1.345 u))` (Huber,
+   1964), so that its pull no longer grows with the distance. With
+   `reports="gls"` the stated standard errors are taken literally. Exact
+   subtotals are met exactly.
+
+## Standard errors and intervals
+
+The error of an updated cell of size `|y|` has the variance `a |y| + b |y|^2`.
+One pair a, b for all cells is fitted to up to three earlier updates: each
+known table is updated from the one before it by GRAS with its true totals and
+compared with the truth. The errors of the completed cells, of the totals and
+of the common growth are added; the subtotals then reduce the variance by the
+formulas of step 4. `lower` and `upper` are the estimate minus and plus 1.96
+standard errors for `level=0.95`. A cell at a limit has no standard error, and
+without earlier tables there are none at all.
+
+## Which setting to use
+
+- *Standard errors of the totals are known, at least roughly:* give `se_row`
+  and `se_col` (one number for all rows or columns is enough) and, if possible,
+  `history`.
+- *Some subtotals are doubtful:* keep `reports="huber"`. The final `weight`
+  shows which subtotals do not fit. If all of them and their standard errors
+  can be trusted, `"gls"` takes them literally.
+- *The totals disagree and no standard errors are known:* `conflict="rescale"`
+  is a convention, not an estimate. If one set of totals is better than the
+  other, rough standard errors say so.
+- *There are no earlier tables:* totals with standard errors are still
+  reconciled, but the results have no standard errors. Subtotals with standard
+  errors need at least one earlier table.
+- *Cells of the older table are missing:* give its own totals (`a_row`,
+  `a_col`) and `history`.
+- *The totals are exact, agree, and nothing else is known:* leave the new
+  arguments out.
+
+## Limits of the arguments of version 2.0
+
+- **Stated errors.** The standard errors and intervals are valid only if the
+  stated standard errors of the totals and subtotals are.
+- **Approximation.** The standard errors come from a linear approximation of
+  GRAS and from at most three earlier updates. The estimates of steps 2 and 4
+  are optimal only for this linearized model with known variances.
+- **Gross errors.** `reports="gls"` is sensitive to a wrong subtotal.
+  `reports="huber"` is less sensitive but not immune, and its standard errors
+  are approximate, because the final weights are treated as known. Both
+  settings concern the subtotals only: a wrong total is noticed only if the two
+  grand totals disagree.
+- **Cells at a limit** have no standard error and no interval.
+- **Earlier tables** must be complete, have the same rows and columns and be
+  equally spaced in time. If the last one predicts the older table exactly, *a*
+  = *b* = 0, and the standard errors contain only the errors of the totals and
+  subtotals.
+- **Signs and zeros** are those of the older table and do not change.
+- **Small units.** The tolerance of GRAS is relative to at least 1. Tables
+  whose cells are far below 1 need larger units or a smaller `gras_tolerance`.
+
+## Relation to other methods
+
+Steps 2 and 4 adjust accounts by the reliability of their entries, an idea of
+Stone, Champernowne and Meade (1942). IGRAS of Huang, Kobayashi and Tanji
+(2008) means "Improved GRAS" and is a different method. The manual has a worked
+example with its output, a Monte Carlo comparison with other methods and the
+literature.
 """
 function igras(; b_row, b_col, ival=nothing, bounds=nothing, ibounds=nothing,
                preestimation=nothing, postestimation=nothing, update=false,

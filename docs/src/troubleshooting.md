@@ -13,7 +13,7 @@ Errors and warnings come from the two stages:
 |:---|:---|
 | *IGRASError*: b_row must be a nonempty real vector / b_row must be finite (or b_col) / supply a complete real matrix matching the margins / nonfinite seed / with impute=false, ival must be complete, real and finite | A seed or total with `NaN`, `Inf` or non-real values, or of the wrong size. |
 | *IGRASError*: tolerance must be in (0, 1) / iterations must be a positive integer | Invalid `tolerance` (`gras_tolerance`) or `iterations` (`gras_iterations`). |
-| *IGRASError*: inconsistent or nonfinite grand totals | The row and column totals must have the same sum (within the tolerance). |
+| *IGRASError*: inconsistent or nonfinite grand totals | The row and column totals must have the same sum (within the tolerance). If they are uncertain, give their standard errors (`se_row`, `se_col`) or use `conflict = "rescale"`. |
 | *IGRASError*: invalid bounds / supply one (low, high) pair or one per cell / invalid lower or upper bounds | Malformed bounds or low > high. |
 | *IGRASError*: standalone zero_diagonal must be false or "exact" / diagonal bounds must admit zero | `zero_diagonal = true` is a soft TMPinvi prior; GRAS needs `"exact"`, and the diagonal bounds must contain zero. |
 | *IGRASError*: infeasible signs or empty support | A row or column cannot reach its target with the signs and zeros of the seed (e.g. a positive target with only negative or zero cells). Check the seed or the totals. |
@@ -24,12 +24,43 @@ Errors and warnings come from the two stages:
 | *IGRASError*: GRAS did not converge in N sweeps at tolerance T (error E); allow more sweeps or a looser tolerance | Increase `iterations` (`gras_iterations`) or loosen the tolerance; very small tolerances may be unattainable ([Example 4](@ref 4-convergence-and-the-sweep-limit)). |
 | Warning: GRAS: row/column i misses its target t by g (…); tighten the tolerance if such totals matter | A nonzero total missed by at least its own size, accepted because the cells of that line are large. Tighten the tolerance. |
 
+The arguments of version 2.0 add the following messages. All errors are of type [`IGRASError`](@ref). Fallbacks that do not stop the calculation are collected in `reconcile.notes` and shown with the result as `Note: …`.
+
+| Message | Cause and remedy |
+|:---|:---|
+| … must hold n finite numbers / … must not be negative / … must be a (complete) finite numeric r x c matrix / sub must hold 0 and 1, … / subtotals need b_sub (values) and sub (cells) / level must be a number between 0 and 1 | An argument with a wrong size or invalid values. |
+| subtotals with standard errors, and subtotals or bounds together with uncertain totals, need at least one earlier table in history: … | Without an earlier table the size of the update errors is unknown, so their weight against the other errors is, too. Give `history`, or state the subtotals (and totals) as exact. |
+| exact subtotal m contradicts the totals or the other exact subtotals / no table meets the exact totals, exact subtotals and bounds | Give a standard error to the figures that may be wrong, or widen the bounds. |
+| grand totals of different sign cannot be rescaled / the grand totals of the older table and of the new totals must have the same sign | The growth of the totals must be a positive factor. Check the totals. |
+| the (exact) totals of a separate block of the table disagree | The zeros divide the table into blocks without common cells, and the totals of one block do not agree. Check them or give them standard errors. |
+| row/column i has no free cell but a nonzero exact total / row/column i cannot reach the total t with cells of one sign | The zeros and signs of the older table do not allow this total. Check the table and the total. |
+| bounds contradict the sign of a cell | Cells keep their sign, so a bound must leave room for it. |
+| a_row and a_col have different sums / a_row and a_col disagree with the known cells of ival / ival is complete, but its sums differ from a_row and a_col | The totals of the older table are exact and must agree with each other and with its known cells. For a complete `ival` leave them out. |
+| the missing cells cannot meet the totals a_row and a_col with the signs of the last earlier table; supply a cell that changed its sign | The signs of missing cells come from the last earlier table. Give the value of a cell that changed its sign. |
+| the last earlier table cannot be updated to the older totals: … | GRAS failed for the reason given. Check the zeros and signs of this table. |
+| TMPinvi is not used here: remove its options, the hooks and zero_diagonal=true / update=true needs missing cells in ival | The older table is complete, or it is completed from an earlier table, so the first stage of version 1.0 is not called. |
+| the weights of the subtotals did not settle | More than 1,000 rounds. Use `reports = "gls"` and check the subtotals. |
+| Note: the grand totals differ by … standard errors of their difference: all stated standard errors of the totals were multiplied by … | The two sums differ by more than the stated errors allow. The stated errors are too small, or a total is wrong. |
+| Note: standard errors rest on n earlier updates instead of 3 / no earlier update can be judged: no standard errors / earlier table k could not be updated to the next one and was left out | Less history than the method can use. The standard errors are less certain or missing. |
+| Note: the last earlier table predicts the older table without error: phi was set to its lower limit | There are no update errors to learn from, for example because one table was computed from the other. |
+| Note: the missing cells were filled in by TMPinvi …: no standard errors / the earlier tables were not used: they need a_row and a_col | Give the totals of the older table (`a_row`, `a_col`) and `history`. |
+
 ## [Limitations](@id limitations)
 
 - **Totals, not accuracy.** A balanced table meets its totals; it is not therefore a better estimate of the true table. The result depends on the seed.
 - **Ungrouped equality totals.** The first stage must use ungrouped totals without `Z` or `symmetric`; inequality totals are not supported.
-- **Bounds are checked only.** Only fixed cells and an exact zero diagonal are imposed during balancing; other bounds are verified on the result.
+- **Bounds are checked only.** Only fixed cells and an exact zero diagonal are imposed during balancing; other bounds are verified on the result, unless an argument of version 2.0 is used.
 - **Zeros cannot become nonzero.** A total that needs a cell that is zero in the seed cannot be met (`infeasible signs or empty support`).
 - **Relative tolerance.** Small totals of large cells are met only to the precision of the cells ([Stopping and Precision](@ref stopping-and-precision)).
 - **Slow convergence.** Nearly decomposable tables can need many thousands of sweeps.
 - **Dense matrices.** All tables are dense `Matrix{Float64}`; the first stage inherits the size limits of TMPinvi.jl.
+
+With the arguments of version 2.0:
+
+- **Stated errors.** The standard errors and intervals are valid only if the stated standard errors of the totals and subtotals are. Byron (1978) doubted the meaning of such standard errors if the reliabilities are guesses.
+- **Approximation.** The standard errors come from a linear approximation of GRAS and from at most three earlier updates. The estimates of steps 2 and 4 are optimal only for this linearized model with known variances.
+- **Gross errors.** `reports = "gls"` is sensitive to a wrong subtotal. `reports = "huber"` is less sensitive but not immune, and its standard errors are approximate, because the final weights are treated as known. Both settings concern the subtotals only: a wrong total is noticed only if the two grand totals disagree.
+- **Cells at a limit** have no standard error and no interval.
+- **Earlier tables** must be complete, have the same rows and columns and be equally spaced in time. If the last one predicts the older table exactly, ``a = b = 0``, and the standard errors contain only the errors of the totals and subtotals.
+- **Signs and zeros** are those of the older table and do not change.
+- **Small units.** The tolerance of GRAS is relative to at least 1. Tables whose cells are far below 1 need larger units or a smaller `gras_tolerance`.

@@ -1,6 +1,6 @@
 # [Examples](@id examples)
 
-Each example below (and the [Quick Start](@ref quick-start)) is self-contained; the output shown was produced by running it with ImputedGRAS.jl 1.0.2 and TMPinvi.jl 1.0.0 (Julia 1.13.5, macOS arm64).
+Each example below (and the [Quick Start](@ref quick-start)) is self-contained; the output shown was produced by running it with ImputedGRAS.jl 2.0.0 and TMPinvi.jl 1.0.0 (Julia 1.13.5, macOS arm64).
 
 ## [1. Pure GRAS: Rebalancing a Complete Table](@id 1-pure-gras-rebalancing-a-complete-table)
 
@@ -358,3 +358,93 @@ GRAS sweeps: 0
 
 - The standardized table has uniform totals and the odds ratios of the original table: the odds ratio of classes 2 and 7 is 119.1667 in both. RAS imposes the totals and retains the association structure of the seed ([Relation to RAS and Iterative Proportional Fitting](@ref relation-to-ras-and-iterative-proportional-fitting)); the two zero cells of the seed remain zero.
 - In (b), the TMPinvi seed already meets the totals, so GRAS stops at sweep 0. The estimates reproduce the totals of the block but not its strong diagonal (36.25 and 26.25 against the observed 50 and 40): the totals alone do not identify the interaction within the block, and the seed spreads it evenly.
+
+## [9. Uncertain Totals That Disagree, and One Subtotal](@id 9-uncertain-totals-that-disagree-and-one-subtotal)
+
+A small use table (inputs in rows, sectors in columns) is updated to a new year. The tables of four earlier years are known. The new totals come from different sources: the rows add up to 411 and the columns to 405, and each total has a standard error. A survey also reports the labor costs of farming and industry together: 70, with a standard error of 1. The numbers are invented.
+
+```julia
+using ImputedGRAS
+using Printf
+
+# rows: materials, labor, taxes; columns: farming, industry, services
+year1 = [20.0 90.0 40.0; 10.0 45.0 100.0; -4.0 12.0 15.0]
+year2 = [21.3 93.0 41.0; 11.7 50.3 102.7; -4.3 12.3 16.3]
+year3 = [23.0 97.8 43.0; 11.6 52.4 110.5; -4.6 13.2 18.2]
+year4 = [23.8 100.2 48.1; 13.0 56.1 114.0; -5.3 15.0 19.4]
+
+# the table of year 5 from its totals, their standard errors and the
+# survey figure for labor in farming and industry
+year5(survey, reports = "huber") =
+    igras(; b_row = [191, 189, 31], se_row = [4, 3, 1],  # sum 411
+          b_col = [34, 179, 192], se_col = [1, 2, 2],    # sum 405
+          ival = year4, history = [year1, year2, year3],
+          b_sub = [survey], se_sub = 1,
+          sub = [0 0 0  1 1 0  0 0 0], reports)
+
+# (a) the survey reports 70
+f = year5(70)
+display(f)
+println("\n            given  (se)  estimate    (se)")
+for (name, t) in (("row", f.reconcile.rows), ("column", f.reconcile.cols),
+                  ("subtotal", f.reconcile.subtotals))
+    for k in eachindex(t.given)
+        @printf("%-8s %d  %5.0f  (%.0f)   %8.1f  (%.2f)\n", name, k,
+                t.given[k], t.se_given[k], t.estimate[k], t.se[k])
+    end
+end
+println("\ntable of year 5:")
+display(round.(f.x; digits = 2))
+println("\n95% intervals of the cells:")
+for i in axes(f.x, 1)
+    println(join([@sprintf("%5.1f to %5.1f", f.lower[i, j], f.upper[i, j])
+                  for j in axes(f.x, 2)], "  "))
+end
+
+# (b) the survey figure is wrong
+println()
+for wrong in (80, 90), how in ("huber", "gls")
+    s = year5(wrong, how).reconcile.subtotals
+    @printf("%d instead of 70, %-5s: estimate %.1f, weight %.2f\n",
+            wrong, how, s.estimate[1], s.weight[1])
+end
+```
+
+Output:
+
+```text
+iGRAS: complete older table
+Totals: reconciled, largest change 1.47 stated standard errors
+Subtotals: 1 (huber), largest change 0.294 stated standard errors, smallest weight 1.0
+Learned from 3 earlier updates: tau 0.00878, 0.00404; phi 0.059; variance 0.0819|x| + 0.000443 x^2
+
+            given  (se)  estimate    (se)
+row      1    191  (4)      185.1  (2.46)
+row      2    189  (3)      189.7  (2.03)
+row      3     31  (1)       30.9  (0.89)
+column   1     34  (1)       33.9  (0.90)
+column   2    179  (2)      179.8  (1.77)
+column   3    192  (2)      192.0  (1.80)
+subtotal 1     70  (1)       70.3  (0.92)
+
+table of year 5:
+3×3 Matrix{Float64}:
+ 25.66  107.28   52.19
+ 13.3    56.99  119.43
+ -5.07   15.56   20.39
+
+95% intervals of the cells:
+ 23.5 to  27.8  103.3 to 111.2   48.5 to  55.8
+ 11.6 to  15.0   54.7 to  59.3  115.5 to 123.4
+ -6.2 to  -3.9   13.7 to  17.4   18.4 to  22.4
+
+80 instead of 70, huber: estimate 74.6, weight 0.25
+80 instead of 70, gls  : estimate 77.5, weight 1.00
+90 instead of 70, huber: estimate 74.6, weight 0.09
+90 instead of 70, gls  : estimate 84.8, weight 1.00
+```
+
+- **The totals are reconciled.** The gap of 6 is no larger than the stated errors suggest: its standard error is ``\sqrt{4^2 + 3^2 + 1^2 + 1^2 + 2^2 + 2^2} = 5.9``. The total of materials has the largest standard error and takes most of the gap (191 becomes 185.1). Every other total changes by less than half a standard error, and both sets of totals now add up to 405.7.
+- **The subtotal fits.** The estimate is 70.3, within 1.345 standard errors of the reported 70, so it keeps its full weight of 1.
+- **Every estimate has its own uncertainty.** The last column shows the new standard errors (`se`). For the subtotal it is 0.92 instead of the 1 of the survey, because the totals and the older table also say something about these cells.
+- **A wrong figure does less harm with `"huber"`.** If the survey reports 80 or 90 instead of 70, the estimate is 74.6 in both cases: the pull of a subtotal that is far away no longer grows with its distance. It is not zero either, so the estimate is still 4.3 higher than with the correct figure. `"gls"` follows the wrong figure to 77.5 and 84.8. A weight far below 1 is a sign to check the source.
