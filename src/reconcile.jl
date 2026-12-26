@@ -386,9 +386,9 @@ function _totals(z, b, s, tau2, phi, conflict, tol, B)
     if ratio > 3.84
         factor, S = ratio, ratio .* S
         times = round(sqrt(ratio); sigdigits=3)
-        push!(notes, "the grand totals differ by $times of its standard " *
-                     "errors: all stated standard errors of the totals " *
-                     "were multiplied by $times")
+        push!(notes, "the grand totals differ by $times standard errors " *
+                     "of their difference: all stated standard errors of " *
+                     "the totals were multiplied by $times")
     end
     # The remaining gap of a part is spread in proportion to the variances.
     v = vec(sum(N.^2 .* S; dims=1))
@@ -557,19 +557,18 @@ function _limited(start, lo, hi, tol, column, least)
 end
 
 # Move the balanced table y to the subtotals b (standard errors s, cells L)
-# and into its limits. parts: sources of error. start: first variances of the
-# subtotals; the result does not depend on it. Returns also what exact
+# and into its limits. parts: sources of error. Returns also the gain K of the
+# subtotals, their variances s1, the number of rounds and what exact
 # information determines (exact).
-function _subtotals(y, parts, L, b, s, lo, hi, reports, start=s.^2)
+function _subtotals(y, parts, L, b, s, lo, hi, reports)
     w = abs.(y)
     tol = 1e-10 .* max.(w, 1e-4*maximum(w))
-    gap = b .- L*y
     sources = _sources(parts, L)
     total(name) = sum(getfield(p, name) for p in sources)
     # Exact information determines the cells and subtotals without variance:
     # they cannot move and cannot move the table.
     cell, group, G, VL = total.((:cell, :group, :G, :V))
-    use = findall(group .> 0)
+    use = group .> 0
     VL[cell .== 0, :] .= 0
     cache = Dict{Int,Vector{Float64}}()
     column(p) = get!(cache, p) do
@@ -578,18 +577,23 @@ function _subtotals(y, parts, L, b, s, lo, hi, reports, start=s.^2)
     end
     own, most = s .> 0, max.(abs.(b), L*w)
     missed(x) = findfirst(.!own .& (abs.(b .- L*x) .> 1e-6 .* most))
-    function solution(s1)
+    # Table for subtotals with the variances s1. Those that are far pull it up
+    # (far 1) or down (-1) with the constant force 1.345/s instead.
+    function solution(s1, far)
+        near = findall(use .& (far .== 0))
+        pull = findall(use .& (far .!= 0))
         K = zeros(length(y), length(b))
-        if !isempty(use)
+        if !isempty(near)
             # Not _pinv: this product keeps its digits if some subtotals almost
             # determine each other.
-            V = _root(G[use, use] + diagm(s1[use]), 1e-12)
-            K[:, use] = (VL[:, use]*V)*V'
+            V = _root(G[near, near] + diagm(s1[near]), 1e-12)
+            K[:, near] = (VL[:, near]*V)*V'
         end
-        x = y .+ K*gap
-        wrong = missed(x)
-        wrong === nothing ||
-            _fail("exact subtotal $wrong contradicts the totals or the " *
+        x = y .+ VL[:, pull]*(1.345 .* far[pull] ./ s[pull])
+        x = x .+ K*(b .- L*x)
+        lost = missed(x)
+        lost === nothing ||
+            _fail("exact subtotal $lost contradicts the totals or the " *
                   "other exact subtotals")
         if any((x .< lo .- tol) .| (x .> hi .+ tol))
             x, _ = _limited(x, lo, hi, tol, p -> column(p) .- K*VL[p, :],
@@ -598,18 +602,47 @@ function _subtotals(y, parts, L, b, s, lo, hi, reports, start=s.^2)
         end
         (; x=min.(max.(x, lo), hi), K)
     end
-    s1, k = copy(start), 1
-    now = solution(s1)
-    while reports == "huber" && any(own)
-        s2 = max.(s.^2, s .* abs.(b .- L*now.x) ./ 1.345)
-        maximum(abs.(s2 .- s1)[own] ./ s[own].^2) <= 1e-6 && break
-        k == 300 && _fail("the weights of the subtotals did not settle")
-        s1 = k > 60 ? sqrt.(s1 .* s2) : s2
-        now = solution(s1)
-        k += 1
+    none, s1, rounds = zeros(length(b)), s.^2, 1
+    now = solution(s1, none)
+    if reports == "huber" && any(own)
+        # A subtotal further than 1.345 standard errors from the table is far.
+        # The right ones are found by exchange: all wrong ones at once as long
+        # as their number falls (with three more tries), otherwise only the
+        # last one, which always ends. At the edge a subtotal counts as far
+        # first.
+        edge = 1.345 .* s
+        enter = edge .* (1 - 1e-9)
+        far, fewest, tries = copy(none), typemax(Int), 0
+        r = b .- L*now.x
+        while true
+            wrong = findall(ifelse.(far .== 0, own .& (abs.(r) .> enter),
+                                    far .* r .< edge .* (1 - 1e-9)))
+            isempty(wrong) && break
+            rounds == 1000 &&
+                _fail("the weights of the subtotals did not settle")
+            if length(wrong) < fewest
+                fewest, tries = length(wrong), 3
+            elseif tries > 0
+                tries -= 1
+            else
+                wrong = wrong[end:end]
+            end
+            back = wrong[far[wrong] .!= 0]
+            far[wrong] = sign.(r[wrong])
+            far[back] .= 0
+            enter[back] = edge[back] .* (1 + 1e-9)
+            now = solution(s1, far)
+            r = b .- L*now.x
+            rounds += 1
+        end
+        if any(far .!= 0)
+            # Their variances give the same table and the standard errors.
+            s1 = max.(s1, s .* abs.(r) ./ 1.345)
+            now = solution(s1, none)
+        end
     end
-    exact = (cell=cell .== 0, line=total(:line) .== 0, group=group .== 0)
-    (; now..., s1, rounds=k, exact)
+    exact = (cell=cell .== 0, line=total(:line) .== 0, group=.!use)
+    (; now..., s1, rounds, exact)
 end
 
 # Limits of the free cells: signs are kept (at least 1e-4 of the size of a

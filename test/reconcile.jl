@@ -1,5 +1,5 @@
 # Version 2.0: older totals, uncertain totals, subtotals, standard errors.
-# cases.csv is shared by all ports: inputs and results of 25 calls made with
+# cases.csv is shared by all ports: inputs and results of 27 calls made with
 # the R package, one value per line (k: earlier table, i: row, j: column).
 using LinearAlgebra, Random
 
@@ -55,7 +55,7 @@ function near(a, b, tol=1e-9)
 end
 
 @testset "saved cases of version 2.0" begin
-    @test length(SAVED) == 25
+    @test length(SAVED) == 27
     for (case, (args, out)) in SAVED
         f = igras(; args...)
         if startswith(case, "version1")
@@ -145,23 +145,29 @@ end
     end
 end
 
-@testset "huber weights have one solution" begin
-    rng, B = Xoshiro(5), IG._Sums(5, 4)
-    z = randexp(rng, 20)
-    total = IG._totals(z, IG._of(B, z), fill(.05, 9), [.01, .02], .1, "error",
-                       1e-10, B)
-    cov = IG._covariance(z, total, B)
-    parts = (cov.update(.1 .* z), cov.totals)
-    L = 1.0 .* (rand(rng, 4, 20) .< .4)
-    b = L*z .* [1, 1.6, .5, 1.02]
-    s = .05 .* b
-    fit(start) = IG._subtotals(z, parts, L, b, s, 1e-4 .* z, fill(Inf, 20),
-                               "huber", start)
-    f = fit(s.^2)
-    @test any(f.s1 .> s.^2)
-    @test near(s.^2 ./ f.s1, min.(1, 1.345 .* s ./ abs.(b .- L*f.x)), 1e-5)
-    @test all(near(fit(s.^2 .* exp.(4 .* rand(rng, 4))).x, f.x, 1e-5)
-              for _ in 1:5)
+@testset "huber weights solve their problem" begin
+    # A subtotal in the distance r from the table pulls with the force r/s^2,
+    # but at most 1.345/s. The table must follow from these forces, also if
+    # precise subtotals contradict each other.
+    B = IG._Sums(5, 4)
+    for k in 1:40
+        rng = Xoshiro(k)
+        z = randexp(rng, 20)
+        total = IG._totals(z, IG._of(B, z), fill(.05, 9), [.01, .02], .1,
+                           "error", 1e-10, B)
+        cov = IG._covariance(z, total, B)
+        parts = (cov.update(.1 .* z), cov.totals)
+        L = 1.0 .* (rand(rng, 8, 20) .< .4)
+        b = L*z .* rand(rng, [.5, 1, 1.02, 1.6], 8)
+        s = exp10.(-1 .- 2 .* rand(rng, 8)) .* (L*z)
+        f = IG._subtotals(z, parts, L, b, s, fill(-Inf, 20), fill(Inf, 20),
+                          "huber")
+        r = (b .- L*f.x) ./ s
+        pull = L'*(clamp.(r, -1.345, 1.345) ./ s)
+        @test near(f.x, z .+ sum(p.times(pull) for p in parts), 1e-7)
+        @test near(s.^2 ./ f.s1, 1.345 ./ max.(abs.(r), 1.345), 1e-7)
+        @test f.rounds > 1 || all(abs.(r) .< 1.346)
+    end
 end
 
 @testset "limits give the nearest point" begin
