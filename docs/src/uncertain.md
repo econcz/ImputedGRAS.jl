@@ -22,7 +22,7 @@ This section describes the additions of version 2.0. They start only if one of t
 **Step 2: reconcile the new totals.** ``\mathbf{b}`` holds the reported totals (`b_row`, then `b_col`), ``s_k`` is the standard error of total ``k`` (`se_row`, `se_col`; 0 means exact) and ``\mathbf{S} = \operatorname{diag}(s_k^2)``.
 
 - *Check.* ``d`` is the sum of the row totals minus the sum of the column totals. If ``d^2 / \sum_k s_k^2`` is larger than ``3.84 \; (= 1.96^2)``, the stated errors are too small for this gap. All ``s_k^2`` are then multiplied by this ratio (`factor`), and a note says so.
-- *What the last two tables show.* ``\tau_1^2`` and ``\tau_2^2`` are the variances of the logarithmic growth of the row totals and of the column totals from the last earlier table to the older one, weighted by size (`tau` holds ``\tau_1`` and ``\tau_2``). ``\varphi = \sum_e (a_e - f_e)^2 / \sum_e \lvert f_e \rvert`` (`phi`) is the size of the update errors: ``\mathbf{f}`` is the GRAS update of the last earlier table to the older totals, and the sums run over the known cells.
+- *What the last two tables show.* ``\tau_1^2`` and ``\tau_2^2`` are the variances of the logarithmic growth of the row totals and of the column totals from the last earlier table to the older one, weighted by size (`tau` holds ``\tau_1`` and ``\tau_2``); only totals that are positive in both years count. ``\varphi = \sum_e (a_e - f_e)^2 / \sum_e \lvert f_e \rvert`` (`phi`) is the size of the update errors: ``\mathbf{f}`` is the GRAS update of the last earlier table to the older totals, and the sums run over the known cells.
 - *Estimate.* ``\mathbf{w}`` is ``\lvert \mathbf{z} \rvert`` scaled to the mean of the two new grand totals, ``\mathbf{m} = \mathbf{B} \mathbf{w}``, ``\mathbf{H} = \mathbf{B} \operatorname{diag}(\mathbf{w}) \mathbf{B}^{\prime}``, ``\mathbf{T}`` is the diagonal matrix with ``\tau_1^2`` for rows and ``\tau_2^2`` for columns, ``\mathbf{V}_0 = \mathbf{H} \mathbf{T} \mathbf{H} + \varphi \mathbf{H}`` and ``\mathbf{Q} = (\mathbf{V}_0 + \mathbf{S})^{+}``. The common growth ``g`` and the reconciled totals ``\hat{\mathbf{b}}`` are
 
   ```math
@@ -59,12 +59,28 @@ This section describes the additions of version 2.0. They start only if one of t
 | Situation | Setting |
 |:---|:---|
 | Standard errors of the totals are known, at least roughly | Give `se_row` and `se_col` (one number for all rows or columns is enough) and, if you have earlier tables, `history`. |
+| A new total is not known | Give a rough value with a very large standard error. The total then follows from the other totals and, with `history`, from their common growth. |
 | Some subtotals are doubtful | Keep `reports = "huber"`, the default. The final `weight` shows which subtotals do not fit. |
 | All subtotals and their standard errors can be trusted | `reports = "gls"` takes them literally. If every subtotal lies within 1.345 standard errors of the table, both settings give the same result. |
 | The totals disagree and no standard errors are known | `conflict = "rescale"` moves both grand totals to their mean. This is a convention, not an estimate. If one set of totals is better than the other, rough standard errors say so. |
 | There are no earlier tables | Totals with standard errors are still reconciled, but there are no standard errors of the results. Subtotals with standard errors need at least one earlier table; without it they are an error. |
 | Cells of the older table are missing | Give its own totals (`a_row`, `a_col`) and `history`. The missing cells are then completed by least squares, and their error is part of the standard errors. Otherwise TMPinvi fills them in as in version 1.0, without standard errors. |
 | The totals are exact, agree, and nothing else is known | Leave the new arguments out: this is version 1.0. With a complete older table, `history` alone adds standard errors to the result of pure GRAS. |
+
+## [Rules in Detail](@id rules-in-detail)
+
+The four steps leave some details open. All five packages follow the same rules:
+
+- **Growth of the totals.** The growth of a row or column is the logarithm of a ratio: its older total divided by its total in the last earlier table. Only rows and columns whose two totals are positive count. ``\tau_1^2`` is the variance of the growth of the rows and ``\tau_2^2`` that of the columns, both weighted by the totals of the last earlier table.
+- **Smallest update errors.** ``\varphi`` is at least `1e-8` times the mean size of the nonzero cells of ``\mathbf{f}``. This limit matters only if the last earlier table predicts the older one almost without error; a note then says so.
+- **Fit of the variance law.** The errors of each update are measured in units of the mean size of its nonzero cells. ``\rho_e`` is the size of the updated cell in these units, and ``h_e`` is its leverage: the share of its error variance that the true totals remove. The variance of an error is taken as ``\sigma^2 [(1 - \kappa) \rho_e + \kappa \rho_e^2] (1 - h_e)``. For each ``\kappa = 0, 0.05, 0.1, \ldots, 1``, ``\sigma^2`` is the mean of the squared standardized errors. The ``\kappa`` with the largest normal likelihood is used, and the smallest one if several are equally good. Then ``a`` is ``\sigma^2 (1 - \kappa)`` times the mean size of the nonzero cells of ``\mathbf{y}``, and ``b`` is ``\sigma^2 \kappa``.
+- **Cells that do not count in this fit.** Cells that were completed in step 1 are left out, and so are cells that fill their row and their column almost alone (``1 - h_e`` below `1e-8`), because the totals determine them. An earlier table that GRAS cannot update to the next one is left out, too; a note says so.
+- **Missing cells that were zero.** A missing cell that is zero in the last earlier table counts as positive. Its start value ``q_e`` is small: `1e-4` times its row total times its column total, divided by the grand total (absolute values of the older totals). If you know that the cell is negative, supply an estimate of it.
+- **Separate parts of the table.** Zeros can divide a table into parts that share no row and no column. In each part, the row totals and the column totals must have the same sum. The gap is therefore closed in every part on its own, in proportion to the variances ``s_k^2`` of its totals. The ratio that is compared with 3.84 uses all totals.
+- **Smallest size of a cell.** A positive cell of ``\mathbf{x}`` is at least ``10^{-4} \lvert y_e \rvert`` or 1% of its upper bound, whichever is smaller. For a negative cell, the lower bound takes the place of the upper one.
+- **Cells at a limit.** A cell counts as held at a limit if its distance from the limit is at most `1e-6` of its size.
+- **Stated standard errors.** They are 0 (exact) or between `1e-100` and `1e100`, because their squares are needed.
+- **Rounding.** Whether a very small number is only rounding noise is judged by the size of its own cell, row or column, not by the largest number of the table.
 
 ## [Monte Carlo Comparison](@id monte-carlo-comparison)
 

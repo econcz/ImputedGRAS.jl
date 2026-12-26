@@ -1,6 +1,6 @@
 # [Examples](@id examples)
 
-Each example below (and the [Quick Start](@ref quick-start)) is self-contained; the output shown was produced by running it with ImputedGRAS.jl 2.0.0 and TMPinvi.jl 1.0.0 (Julia 1.13.5, macOS arm64).
+Each example below (and the [Quick Start](@ref quick-start)) is self-contained; the output shown was produced by running it with ImputedGRAS.jl 2.0.2 and TMPinvi.jl 1.0.0 (Julia 1.13.5, macOS arm64).
 
 ## [1. Pure GRAS: Rebalancing a Complete Table](@id 1-pure-gras-rebalancing-a-complete-table)
 

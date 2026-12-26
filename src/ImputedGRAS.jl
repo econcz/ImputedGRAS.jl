@@ -11,7 +11,7 @@ the zeros and the fixed cells of the seed.
 [`gras`](@ref) balance a complete table without the first stage (pure
 GRAS). Since version 2.0 `igras` can also use totals of the older table,
 uncertain new totals, subtotals and earlier tables, and then returns
-standard errors. Version 2.0.0 implements the methodology of version 2.0.0
+standard errors. Version 2.0.2 implements the methodology of version 2.0.2
 of the R package rigras and the Python package pyigras; the GRAS step
 follows Temurshoev, Miller and Bouwmeester (2013).
 """
@@ -79,11 +79,12 @@ exceptions raised inside the hooks propagate unchanged.
   more sweeps or a looser tolerance`: the sweep limit was reached.
 
 **Totals, subtotals and earlier tables**
-- `… must hold … finite numbers` / `… must not be negative` / `… must be a
-  complete finite numeric … x … matrix` / `sub must hold 0 and 1, …` /
-  `subtotals need b_sub (values) and sub (cells)` / `level must be a
-  number between 0 and 1` / `reports must be …` / `conflict must be …`:
-  the form of the new keywords.
+- `… must hold … finite numbers` / `… must be a vector, not a matrix` /
+  `… must not be negative` / `… must be 0 or between 1e-100 and 1e+100` /
+  `… must be a complete finite numeric … x … matrix` / `sub must hold 0
+  and 1, …` / `subtotals need b_sub (values) and sub (cells)` / `level must
+  be a number between 0 and 1` / `reports must be …` / `conflict must be …`
+  / `update must be true or false`: the form of the new keywords.
 - `inconsistent grand totals: …`: exact totals disagree; state their
   standard errors or use `conflict="rescale"`.
 - `grand totals of different sign cannot be rescaled` / `the grand totals
@@ -92,6 +93,8 @@ exceptions raised inside the hooks propagate unchanged.
   a separate block of the table disagree`: the totals cannot be reconciled.
 - `… has no free cell but a nonzero exact total` / `… cannot reach the
   total … with cells of one sign`: a row or column cannot meet its total.
+- `the total of … is lost in the rounding of much larger totals: …`: state a
+  smaller standard error for it.
 - `a_row and a_col have different sums` / `ival is complete, but its sums
   differ from a_row and a_col` / `a_row and a_col disagree with the known
   cells of ival`: the totals of the older table.
@@ -407,9 +410,10 @@ a matrix M.
    w is `|z|` scaled to the mean of the two new sums, `m = B w` and
    `H = B diag(w) B'`. The last earlier table and the older one show the
    variances of the logarithmic growth of the row totals and of the column
-   totals (the squares of `tau`, on the diagonal of T) and the size of the
-   errors of an update (`phi`). With `V0 = H T H + phi H` and `Q = (V0 + S)^+`
-   the common growth is `g = m'Q b / (m'Q m)` and the reconciled totals are
+   totals (the squares of `tau`, on the diagonal of T; only totals that are
+   positive in both years count) and the size of the errors of an update
+   (`phi`). With `V0 = H T H + phi H` and `Q = (V0 + S)^+` the common growth is
+   `g = m'Q b / (m'Q m)` and the reconciled totals are
    `b^ = g m + V0 Q (b - g m)`: a compromise between the older totals times g
    and the reported ones.
 
@@ -456,6 +460,8 @@ without earlier tables there are none at all.
 - *The totals disagree and no standard errors are known:* `conflict="rescale"`
   is a convention, not an estimate. If one set of totals is better than the
   other, rough standard errors say so.
+- *A new total is not known:* give a rough value with a very large standard
+  error. The total then follows from the other figures.
 - *There are no earlier tables:* totals with standard errors are still
   reconciled, but the results have no standard errors. Subtotals with standard
   errors need at least one earlier table.
@@ -522,9 +528,9 @@ errors and the coverage of the intervals.
 
 Steps 2 and 4 adjust accounts by the reliability of their entries, an idea of
 Stone, Champernowne and Meade (1942). IGRAS of Huang, Kobayashi and Tanji
-(2008) means "Improved GRAS" and is a different method. The manual has a worked
-example with its output, a Monte Carlo comparison with other methods and the
-literature.
+(2008) means "Improved GRAS" and is a different method. The manual has all
+rules in detail, a worked example with its output, a Monte Carlo comparison
+with other methods and the literature.
 """
 function igras(; b_row, b_col, ival=nothing, bounds=nothing, ibounds=nothing,
                preestimation=nothing, postestimation=nothing, update=false,

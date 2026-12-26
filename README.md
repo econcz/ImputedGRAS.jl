@@ -9,7 +9,7 @@ The second stage can be used on its own ("pure GRAS"): a complete table, e.g. la
 
 Version 2.0 also works with uncertain data. The new totals may have standard errors and may disagree, sums of some cells (*subtotals*) may be known, and tables of earlier years show how much such tables change. iGRAS reconciles this information, updates the table and, if earlier tables are given, returns a standard error and an interval for every cell, total and subtotal ([Uncertain Totals, Subtotals and Standard Errors](https://econcz.github.io/ImputedGRAS.jl/dev/uncertain/)). Calls written for version 1.0 return the same tables as before, up to rounding.
 
-GRAS is described in Temurshoev, Miller and Bouwmeester (2013) and the first-stage estimator in Bolotov (2025), see [Bibliography](https://econcz.github.io/ImputedGRAS.jl/dev/citing/#bibliography). Version 2.0.0 of ImputedGRAS.jl implements the methodology of version 2.0.0 of the Python package [pyigras](https://github.com/econcz/pyigras); the [Julia-specific differences](https://econcz.github.io/ImputedGRAS.jl/dev/versions/#julia-specific-differences) are listed in the documentation. Changes between versions are listed in [CHANGELOG.md](CHANGELOG.md).
+GRAS is described in Temurshoev, Miller and Bouwmeester (2013) and the first-stage estimator in Bolotov (2025), see [Bibliography](https://econcz.github.io/ImputedGRAS.jl/dev/citing/#bibliography). Version 2.0.2 of ImputedGRAS.jl implements the methodology of version 2.0.2 of the Python package [pyigras](https://github.com/econcz/pyigras); the [Julia-specific differences](https://econcz.github.io/ImputedGRAS.jl/dev/versions/#julia-specific-differences) are listed in the documentation. Changes between versions are listed in [CHANGELOG.md](CHANGELOG.md).
 
 The same estimator is available in Python ([pyigras](https://github.com/econcz/pyigras)), R ([rigras](https://github.com/econcz/rigras)), MATLAB and GNU Octave ([migras](https://github.com/econcz/migras)) and Stata ([`igras`](https://github.com/econcz/stata-igras)). They follow the same methodology and return the same tables up to rounding.
 
@@ -53,7 +53,7 @@ round.(f.se; digits = 1)    # [1.1 2 1.9; 0.9 1.2 2; 0.6 1 1]
 The [development documentation](https://econcz.github.io/ImputedGRAS.jl/dev/) follows `main` and describes the method, the examples and every argument:
 
 - [How iGRAS Works](https://econcz.github.io/ImputedGRAS.jl/dev/method/) — in plain terms, a worked example, the two stages, the GRAS step, stopping and precision, zeros, signs, fixed cells and bounds
-- [Uncertain Totals, Subtotals and Standard Errors](https://econcz.github.io/ImputedGRAS.jl/dev/uncertain/) — what is new in version 2.0, the four steps with all formulas, standard errors and intervals, which setting to use, a Monte Carlo comparison, relation to other methods
+- [Uncertain Totals, Subtotals and Standard Errors](https://econcz.github.io/ImputedGRAS.jl/dev/uncertain/) — what is new in version 2.0, the four steps with all formulas, standard errors and intervals, which setting to use, the rules in detail, a Monte Carlo comparison, relation to other methods
 - [Examples](https://econcz.github.io/ImputedGRAS.jl/dev/examples/) — pure GRAS, fixed cells and bounds, precision, convergence, `update`, hooks, diagnostics, uncertain totals and a subtotal
 - [User Reference](https://econcz.github.io/ImputedGRAS.jl/dev/reference/) — every keyword and field
 - [Troubleshooting and Limitations](https://econcz.github.io/ImputedGRAS.jl/dev/troubleshooting/) — all messages with their causes and remedies
@@ -95,7 +95,7 @@ Bolotov, I. (2025). CLSP: Linear Algebra Foundations of a Modular Two-Step Conve
 
 and the version of the package you used (`pkgversion(ImputedGRAS)`):
 
-ImputedGRAS.jl, version 2.0.0: Imputation-Initialized Generalized RAS [Julia package]. [https://github.com/econcz/ImputedGRAS.jl](https://github.com/econcz/ImputedGRAS.jl)
+ImputedGRAS.jl, version 2.0.2: Imputation-Initialized Generalized RAS [Julia package]. [https://github.com/econcz/ImputedGRAS.jl](https://github.com/econcz/ImputedGRAS.jl)
 
 ```bibtex
 @article{temurshoev2013gras,
@@ -123,7 +123,7 @@ ImputedGRAS.jl, version 2.0.0: Imputation-Initialized Generalized RAS [Julia pac
 
 @manual{imputedgrasjl,
   title   = {{ImputedGRAS.jl}: Imputation-Initialized Generalized {RAS}},
-  note    = {Julia package version 2.0.0},
+  note    = {Julia package version 2.0.2},
   url     = {https://github.com/econcz/ImputedGRAS.jl}
 }
 ```

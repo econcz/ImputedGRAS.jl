@@ -16,6 +16,18 @@ The test suite covers the stopping rule, signs, zeros, fixed cells, bounds, the 
 using Pkg; Pkg.test("ImputedGRAS")
 ```
 
+## [What's New in 2.0.2](@id whats-new-in-202)
+
+Version 2.0.2 corrects errors that further tests of version 2.0.0 have found. The method and the arguments are the same, and calls that version 2.0.0 solved correctly return the same results up to rounding. The errors concerned rare tables, most of them with very small numbers beside very large ones. There is no version 2.0.1.
+
+- **Very small numbers beside very large ones.** Small known cells, small uncertain totals and small totals of earlier tables could be taken for rounding noise: they were set to zero, or the call stopped with an error. Now every number is judged by the size of its own cell, row or column. For known cells this also concerns calls written for version 1.0.
+- **Missing cells of the older table.** In rare cases the search for them stopped although there was a solution. A new algorithm finds it. Small rounding differences between the totals of the older table and separate groups of missing cells no longer stop the call.
+- **Unknown totals.** If several totals have a very large standard error, their estimates no longer lose digits.
+- **Standard errors.** A cell that fills its row and its column almost alone no longer counts for the variance law: its update error is only rounding noise.
+- **Inputs.** A matrix in place of a vector of totals, empty totals and standard errors that cannot be squared give a clear message.
+- **Zeros and ones.** A table of `true` and `false` is now accepted with the new keywords, too.
+- **Documentation.** The new section "Rules in Detail" has all rules of the method, among them those that were missing: which totals count for their growth, how the variance law is fitted, and the smallest size of a cell.
+
 ## [What's New in 2.0.0](@id whats-new-in-200)
 
 Version 2.0.0 adds uncertain data and standard errors. Calls written for version 1.0 return the same tables as before, up to rounding.

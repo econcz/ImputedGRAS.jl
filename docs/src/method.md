@@ -97,7 +97,7 @@ The test is made at the start (sweep 0) and after every completed sweep, on unro
 
 ## [Rounding Safeguards](@id rounding-safeguards)
 
-An exactly balanced line keeps the factor one. A sole free nonzero cell receives the residual target directly, and two opposite cells at zero net share one scaled geometric mean. Negative targets use the reciprocal factor so that opposite totals are treated alike. For subnormal cells or a stalled table, GRAS can resolve successive single-cell lines directly; this shortcut is accepted only if all signs and both sets of totals match exactly. Large sums and ratios use scaled arithmetic. Values of the first stage of at most `1e-12` times its largest cell are rounding noise and are set to zero before the second stage, because their sign could otherwise decide whether a call is solved.
+An exactly balanced line keeps the factor one. A sole free nonzero cell receives the residual target directly, and two opposite cells at zero net share one scaled geometric mean. Negative targets use the reciprocal factor so that opposite totals are treated alike. For subnormal cells or a stalled table, GRAS can resolve successive single-cell lines directly; this shortcut is accepted only if all signs and both sets of totals match exactly. Large sums and ratios use scaled arithmetic. Values of the first stage of at most `1e-12` times its largest cell are rounding noise and are set to zero before the second stage, because their sign could otherwise decide whether a call is solved. A known cell that is itself that small is kept.
 
 ## [Pure GRAS](@id pure-gras)
 
