@@ -267,4 +267,13 @@ end
     @test occursin("Learned from 1 earlier update:", text)
     @test occursin("instead of 3", text)
     @test summary(f).reconcile === f.reconcile
+    # The same text in all packages.
+    f = igras(; SAVED["gross_error_huber"].args...)
+    @test split(sprint(show, MIME"text/plain"(), f), '\n') == [
+        "iGRAS: older table completed with an earlier table",
+        "Totals: reconciled, largest change 0.748 stated standard errors",
+        "Subtotals: 3 (huber), largest change 13.3 stated standard errors, " *
+        "smallest weight 0.101",
+        "Learned from 3 earlier updates: tau 0.0602, 0.0147; phi 0.125; " *
+        "variance 0.0796|x| + 0.00529 x^2"]
 end

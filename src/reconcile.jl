@@ -56,7 +56,7 @@ struct Reconciliation
     notes::Vector{String}
 end
 
-_show(v) = join(string.(round.(v; sigdigits=3)), ", ")
+_show(v) = join((string(round(x; sigdigits=3)) for x in v), ", ")
 _most(v) = maximum(abs, filter(!isnan, v); init=0.0)
 
 function Base.show(io::IO, ::MIME"text/plain", r::Reconciliation)
