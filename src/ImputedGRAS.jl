@@ -206,11 +206,17 @@ function Base.summary(f::IGRASResult, i=nothing)
     f.reconcile === nothing ? s : (; s..., reconcile=f.reconcile)
 end
 
-function _seed(fit)
+# The first-stage fit without rounding noise: a cell of at most 1e-12 of the
+# largest one is zero, unless its known value (prior) is itself that small.
+function _seed(fit, prior=nothing)
     any(fit.replaced) && _fail("cannot balance a fit with replaced cells")
-    # Rounding noise of the fit in cells that are zero there.
     x = copy(fit.x)
-    x[abs.(x) .<= 1e-12*maximum(abs, x)] .= 0
+    none = 1e-12*maximum(abs, x)
+    noise = abs.(x) .<= none
+    if prior !== nothing
+        noise .&= isnan.(prior) .| (prior .== 0) .| (abs.(prior) .> none)
+    end
+    x[noise] .= 0
     x
 end
 
@@ -537,6 +543,8 @@ function igras(; b_row, b_col, ival=nothing, bounds=nothing, ibounds=nothing,
        any(!isnothing, (a_row, a_col, se_row, se_col, b_sub, se_sub, sub,
                         history))
         _ungrouped(kwargs)
+        update isa Integer && update in (0, 1) ||
+            _fail("update must be true or false")
         fit(r, c, hook) =
             TMPinvi.tmpinvi(; b_row=r, b_col=c, ival, ibounds=hook,
                             preestimation, postestimation, update,
@@ -588,7 +596,7 @@ function igras(; b_row, b_col, ival=nothing, bounds=nothing, ibounds=nothing,
     fit = TMPinvi.tmpinvi(; b_row=rows, b_col=cols, ival, ibounds=resolve,
                           preestimation, postestimation, update, zero_diagonal,
                           kwargs...)
-    seed = _seed(fit)
+    seed = _seed(fit, prior)
     g = gras(seed, rows, cols; tolerance=gras_tolerance,
              iterations=gras_iterations, bounds=limits,
              zero_diagonal=zero_diagonal == "exact" ? "exact" : false)

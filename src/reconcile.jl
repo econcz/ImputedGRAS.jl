@@ -147,59 +147,112 @@ _size(P, N, B) =
 # ---- Step 1: complete the older table and learn from earlier ones ---------
 
 # GRAS update of an earlier table. A line of one sign whose new total is zero
-# becomes zero, the limit of the GRAS factor.
-function _update(x, r, c, tol, it)
-    x = copy(x)
-    none = 1e-12*max(maximum(abs, r), maximum(abs, c))
-    one_sign(z) = any(!iszero, z) && !(any(>(0), z) && any(<(0), z))
+# becomes zero, the limit of the GRAS factor. Zero but for rounding is judged
+# within the line: by its cells in x and by the known cells behind the new
+# total (size: their sizes, added up by row and by column). A total of the
+# other sign can only be rounding: there the largest total counts, too.
+function _update(x, r, c, tol, it, size=0.0)
+    y, total, nr = copy(x), [r; c], length(r)
+    most = maximum(abs, total)
+    lines(f) = [vec(sum(f, y; dims=2)); vec(sum(f, y; dims=1))]
     while true
-        i = findall((abs.(r) .<= none) .& one_sign.(eachrow(x)))
-        j = findall((abs.(c) .<= none) .& one_sign.(eachcol(x)))
-        isempty(i) && isempty(j) && break
-        x[i, :] .= 0
-        x[:, j] .= 0
+        plus, minus = lines(>(0)) .> 0, lines(<(0)) .> 0
+        other = ifelse.(total .* (plus .- minus) .> 0, 0.0, most)
+        zero = (plus .!= minus) .&
+               (abs.(total) .<= 1e-12 .* max.(size, lines(abs), other))
+        any(zero) || break
+        y[zero[1:nr], :] .= 0
+        y[:, zero[nr+1:end]] .= 0
+        total[zero] .= 0
     end
     with_logger(NullLogger()) do
-        gras(x, r, c; tolerance=tol, iterations=it).x
+        gras(y, total[1:nr], total[nr+1:end]; tolerance=tol, iterations=it).x
     end
 end
 
-# min sum (z - q)^2 / (2u) subject to B(sg z) = d and z >= 0: Newton steps on
-# the multipliers of the row and column totals.
-function _nonnegative(q, u, sg, d, B)
-    on = u .> 0
-    function at(m)
-        z = ifelse.(on, max.(q .+ u .* sg .* _back(B, m), 0), 0.0)
-        (m=m, z=z, f=sum(z[on].^2 ./ u[on])/2 - dot(d, m),
-         g=_of(B, sg .* z) .- d)
+# min sum (z - q)^2 / (2u) subject to B(sg z) = d and z >= 0. The cells are
+# z = max(y, 0) with y - q = u sg (m[i] + m[j]), one multiplier m per line, and
+# the function of m to be minimized consists of quadratic pieces: Newton steps,
+# each to the exact minimum along its direction, end after a few steps. Kept
+# is y and not m, which can be larger by many orders. N: separate blocks of
+# missing cells, see _parts; in each of them the totals d of the rows and of
+# the columns agree. The gap of a line is compared with its size: a small line
+# must not be lost beside a large one. slack: what a line may miss because its
+# total or its known cells are rounded.
+function _nonnegative(q, u, sg, d, N, B, slack)
+    line = vec(any(!iszero, N; dims=2))
+    size = max.(abs.(d), _of(B, q))
+    limit = max.(1e-8*maximum(size), slack)
+    # Takes the difference between the rows and the columns of each part (the
+    # columns of M) out of v, most of it from the large lines.
+    even(v, M) = v .- size .* (M*((M'*v) ./ (abs.(M)'*size)))
+    # Parts of a block that are connected by free cells; a line without a free
+    # cell is a part of its own.
+    function parts(free)
+        M = _parts(reshape(free, B.nr, B.nc))
+        alone = line .& vec(all(iszero, M; dims=2))
+        [M Matrix(1.0I, B.n, B.n)[:, alone]]
     end
-    top(v) = maximum(abs, v)
-    size = max(top(d), maximum(_of(B, q)))
-    best = a = at(zeros(B.n))
-    for k in 1:500
-        m, z, f, g = a
-        gap = top(g)
-        gap <= 1e-15*size && break
-        # A cell at zero keeps a small weight, so a line can leave zero.
-        step = -_pinv(_gram(B, u .* ifelse.(z .> 0, 1, 1e-6)), 1e-14)*g
-        slope, s = dot(g, step), 1.0
-        while true
-            a = at(m .+ s .* step)
-            (a.f <= f + 1e-4*s*slope || top(a.g) < gap/2 || s < 1e-12) && break
-            s /= 2
+    y = terms = best = q
+    total, least, idle = d, Inf, 0
+    for _ in 1:500
+        z = max.(y, 0)
+        sums = _of(B, z)
+        # Gaps of the lines, without the rounding noise in the sums of a block
+        # and of a part. Free cells cannot close a gap between parts (apart).
+        M = parts(z .> 0)
+        g = even(_of(B, sg .* z) .- total, N)
+        e = M'*g
+        apart = any(abs.(e) .> 1e-14 .* (abs.(M)'*max.(size, sums)))
+        apart || (g = even(g, M))
+        gap = maximum((abs.(g) ./ max.(size, 1e-4 .* sums))[line])
+        if gap < least
+            best, least, idle = z, gap, 0
+        else
+            idle += 1
         end
-        if top(a.g) < top(best.g)
-            best = a
-        elseif k > 5 && top(best.g) <= 1e-11*size
-            break
+        (least <= 1e-15 || idle >= 5 && least <= 1e-10) && break
+        # Newton step with the free cells, or the parts move against each other
+        # until cells at zero open.
+        use = (z .> 0) .!= apart
+        G = _gram(B, u .* use)
+        p = apart ? -(M*(_pinv(M'*G*M, 1e-14)*e)) : -(_pinv(G, 1e-14)*g)
+        v, most = u .* sg .* _back(B, p), u .* _back(B, abs.(p))
+        v[abs.(v) .<= 1e-14 .* most] .= 0
+        # The slope along p rises with the curvature sum(v^2/u) of the free
+        # cells.
+        w = ifelse.(v .== 0, 0.0, v.^2 ./ u)
+        start = -sum(w[use])
+        start == 0 && break
+        turn = findall((v .!= 0) .& ((y .> 0) .== (v .< 0)))
+        turn = turn[sortperm(-y[turn] ./ v[turn])]
+        at = [0.0; -y[turn] ./ v[turn]]
+        opens = ifelse.(v[turn] .> 0, w[turn], 0.0)
+        curve = sum(w[(y .> 0) .& (v .> 0)]) .+ cumsum([0.0; opens]) .+
+                reverse(cumsum([0.0; reverse(w[turn] .- opens)]))
+        slope = start .+ cumsum([0.0; curve[1:end-1] .* diff(at)])
+        n = findlast(<(0), slope)
+        if curve[n] > 0
+            s = at[n] - slope[n]/curve[n]
+        else
+            # No cells with these signs have the totals: p proves it. If only
+            # rounding is the cause, the smallest change of the totals helps.
+            dot(p, d) > dot(abs.(p), limit) && break
+            s = at[n]
+            change = even(size .* p, N)
+            total = total .+ slope[n] .* change ./ dot(change, p)
         end
+        y = y .+ s .* v
+        terms = max.(terms, abs.(y), s .* most)
     end
-    top(best.g) > 1e-8*size &&
+    any(abs.(_of(B, sg .* best) .- d) .> limit) &&
         _fail("the missing cells cannot meet the totals a_row and a_col " *
               "with the signs of the last earlier table; supply a cell " *
               "that changed its sign")
-    # Rounding noise in cells that are zero.
-    ifelse.(best.z .> 1e-12*size, best.z, 0.0)
+    # Rounding noise in cells that are zero: small beside the values that the
+    # cell has passed through and beside both of its lines.
+    lines = vec(min.(size[1:B.nr], size[B.nr+1:end]'))
+    ifelse.(best .> min.(1e-10 .* terms, 1e-12 .* lines), best, 0.0)
 end
 
 # Missing cells of the older table A with totals r and c. G is the last
@@ -209,14 +262,17 @@ function _complete(A, miss, G, r, c, B)
     least = 1e-9*sum(abs, G)
     sg = ifelse.(G .< 0, -1.0, 1.0)
     # A cell that is zero in the earlier table starts from a small value.
-    small = 1e-4 .* max.(abs.(r .* c') ./
-                         max(abs(sum(r)), 1e-9*sum(abs, r)), least)
+    whole = max(abs(sum(r)), 1e-9*sum(abs, r))
+    small = 1e-4 .* max.(abs.(r .* c') ./ (whole > 0 ? whole : 1.0), least)
     q = ifelse.(G .== 0, small, abs.(G))
     A, miss = ifelse.(miss, 0.0, A), copy(miss)
-    local d, plus, minus
+    local size, d, plus, minus
     while true
+        # What the known cells leave of the totals. Zero but for rounding is
+        # judged by the total and the known cells of the line.
+        size = max.(abs.([r; c]), _of(B, vec(abs.(A))))
         d = [r; c] .- _of(B, vec(A))
-        d[abs.(d) .<= 1e-10*big] .= 0
+        d[abs.(d) .<= 1e-10 .* size] .= 0
         # A cell that is alone in its row or column is given by the total,
         # and so is its sign.
         ni, nj = vec(sum(miss; dims=2)), vec(sum(miss; dims=1))
@@ -231,16 +287,28 @@ function _complete(A, miss, G, r, c, B)
         minus = _of(B, vec(1.0 .* (miss .& (sg .< 0))))
         none = (d .== 0) .& ((plus .== 0) .!= (minus .== 0))
         any(none) || break
-        miss .&= reshape(_back(B, 1.0 .* none) .== 0, size(miss))
+        miss .&= reshape(_back(B, 1.0 .* none) .== 0, Base.size(miss))
     end
-    any((plus .+ minus .== 0) .& (abs.(d) .> 1e-6*big)) &&
+    # The totals may be rounded: a line without missing cells may miss its
+    # total, and so the rests of a separate block of missing cells may
+    # disagree. Their difference is spread in proportion to them; no sign
+    # changes.
+    full, N = plus .+ minus .== 0, _parts(miss)
+    q = vec(ifelse.(miss, q, 0.0))
+    u = ifelse.(vec(miss), max.(q, least), 0.0)
+    gap, rest = N'*d, abs.(N)'*abs.(d)
+    open = maximum(max.(abs.(d), _of(B, q))[.!full]; init=0.0)
+    if any(full .& (abs.(d) .> 1e-6*big)) ||
+       any(abs.(gap) .> max.(min.(1e-6*big, 1e-2 .* rest), 1e-8*open))
         _fail("a_row and a_col disagree with the known cells of ival")
-    u = ifelse.(miss, max.(q, least), 0.0)
-    if any(miss)
-        z = _nonnegative(vec(ifelse.(miss, q, 0.0)), vec(u), vec(sg), d, B)
-        A = A .+ sg .* reshape(z, size(A))
     end
-    A, u, miss
+    if any(miss)
+        d = d .- abs.(d) .* (N*(gap ./ ifelse.(rest .> 0, rest, 1.0)))
+        z = _nonnegative(q, u, vec(sg), ifelse.(full, 0.0, d), N, B,
+                         1e-6 .* size)
+        A = A .+ sg .* reshape(z, Base.size(A))
+    end
+    A, reshape(u, Base.size(A)), miss
 end
 
 # Size-weighted variance of the log growth of the totals; below 1e-24 it is
@@ -304,7 +372,7 @@ function _learn(tables, G, miss, B, tol, it)
         x = tables[k]
         g = try
             _update(tables[k-1], vec(sum(x; dims=2)), vec(sum(x; dims=1)),
-                    tol, it)
+                    tol, it, _of(B, vec(abs.(x))))
         catch e
             e isa IGRASError || rethrow()
             push!(notes, "earlier table $(k-1) could not be updated to the " *
@@ -346,14 +414,16 @@ end
 _line(k, nr) = k <= nr ? "row $k" : "column $(k - nr)"
 
 # Estimate of the totals as gain*b. z: older table without its fixed cells;
-# b, s: new totals and standard errors, net of fixed cells. S: variances of
-# the totals, grow*grow': covariance of the growth of the totals.
-function _totals(z, b, s, tau2, phi, conflict, tol, B)
+# b, s: new totals and standard errors, net of fixed cells; size: sizes of the
+# totals with fixed cells. S: variances of the totals, grow*grow': covariance
+# of the growth of the totals.
+function _totals(z, b, s, tau2, phi, conflict, tol, B, size=max.(1, abs.(b)))
     nr, n = B.nr, B.n
     N = _parts(reshape(z .!= 0, nr, B.nc))
     b, s, notes = copy(b), copy(s), String[]
     empty = vec(all(iszero, N; dims=2))
-    for k in findall(empty .& (abs.(b) .> tol*max(1, maximum(abs, b))))
+    limit = max.(tol .* size, 1e-14*maximum(abs, b))
+    for k in findall(empty .& (abs.(b) .> limit))
         s[k] == 0 && _fail("$(_line(k, nr)) has no free cell but a " *
                            "nonzero exact total")
         push!(notes, "$(_line(k, nr)) has no free cell; its total was not " *
@@ -382,7 +452,10 @@ function _totals(z, b, s, tau2, phi, conflict, tol, B)
         end
         return (; estimate=b, gain, S, grow, g, factor, notes)
     end
-    ratio = (sums[1] - sums[2])^2/sum(S)
+    # A difference that is only rounding says nothing about the errors.
+    gap = sums[1] - sums[2]
+    abs(gap) <= 1e-14*sum(abs, b) && (gap = 0.0)
+    ratio = gap^2/sum(S)
     if ratio > 3.84
         factor, S = ratio, ratio .* S
         times = round(sqrt(ratio); sigdigits=3)
@@ -413,13 +486,29 @@ function _totals(z, b, s, tau2, phi, conflict, tol, B)
         closed = close .* S'
         closed[1:n+1:end] .= 0
         closed[1:n+1:end] .= vec(sum(abs, closed; dims=2))
-        Q = _pinv(grow*grow' .+ phi .* H .+ closed, 1e-13)
+        C = grow*grow' .+ phi .* H
+        Q = _pinv(C .+ closed, 1e-13)
         q = Q*m
         g = dot(q, close*b)/dot(q, m)
-        gain = (I - closed*(Q .- q*q' ./ dot(q, m)))*close
+        # Estimate: g*m + C*M*b or, the same in exact arithmetic,
+        # b - closed*M*b. A line takes the form with the smaller variance: with
+        # a stated error that is larger by many orders (an unknown total) the
+        # other one has no digits.
+        share = q ./ dot(q, m)
+        M = Q .- q .* share'
+        own = diag(closed) .<= diag(C)
+        gain = ifelse.(own, I - closed*M, m .* share' .+ C*M)*close
     end
     estimate = close*(gain*b)
-    estimate[(s .> 0) .& (abs.(estimate) .<= 1e-12*maximum(abs, b))] .= 0
+    # Zero but for rounding is judged by the terms of this total: others may
+    # be larger by many orders.
+    terms = abs.(close)*(abs.(gain)*abs.(b))
+    none = (s .> 0) .& (abs.(estimate) .<= 1e-14 .* terms)
+    lost = findfirst(none .& (abs.(b) .> max.(s, 1e-10 .* _of(B, abs.(z)))))
+    lost === nothing ||
+        _fail("the total of $(_line(lost, nr)) is lost in the rounding of " *
+              "much larger totals: state a smaller standard error for it")
+    estimate[none] .= 0
     (; estimate, gain, S, grow, g, factor, notes)
 end
 
@@ -690,6 +779,9 @@ end
 # ---- Inputs, order of the steps and result --------------------------------
 
 function _numbers(x, n, name)
+    # In a matrix with several rows and columns the order would decide.
+    x isa AbstractMatrix && minimum(size(x)) > 1 &&
+        _fail("$name must be a vector, not a matrix")
     x isa AbstractVecOrMat && length(x) == n &&
         all(v -> _real(v) && isfinite(v), x) ||
         _fail("$name must hold $n finite numbers")
@@ -703,6 +795,9 @@ function _stated(x, n, name)
     x isa AbstractVecOrMat && length(x) == 1 && (x = fill(only(x), n))
     v = _numbers(x, n, name)
     any(<(0), v) && _fail("$name must not be negative")
+    # Their squares have to be numbers.
+    any(a -> a > 0 && !(1e-100 <= a <= 1e100), v) &&
+        _fail("$name must be 0 or between 1e-100 and 1e+100")
     v
 end
 
@@ -710,7 +805,7 @@ function _table(x, B, name; complete=true)
     open(v) = v === nothing || v === missing || (v isa Real && isnan(v))
     x === nothing && !complete && return fill(NaN, B.nr, B.nc)
     x isa AbstractMatrix && size(x) == (B.nr, B.nc) &&
-        all(v -> open(v) ? !complete : _real(v) && isfinite(v), x) ||
+        all(v -> open(v) ? !complete : v isa Real && isfinite(v), x) ||
         _fail("$name must be a$(complete ? " complete" : "") finite " *
               "numeric $(B.nr) x $(B.nc) matrix")
     Float64[open(v) ? NaN : v for v in x]
@@ -736,6 +831,9 @@ function _older(ival, a_row, a_col, history, b, seed_fit, bounds_of, solver,
                 hooked, impute, update, zero_diagonal, tol, it, B)
     nr, nc = B.nr, B.nc
     zero = isequal(zero_diagonal, "exact") ? "exact" : false
+    # The same values as in version 1.0.
+    zero === false && !(zero_diagonal isa Integer && zero_diagonal in (0, 1)) &&
+        _fail("zero_diagonal must be true, false or \"exact\"")
     prior = _table(ival, B, "ival"; complete=false)
     !impute && any(isnan, prior) &&
         _fail("with impute=false, ival must be complete, real and finite")
@@ -778,7 +876,7 @@ function _older(ival, a_row, a_col, history, b, seed_fit, bounds_of, solver,
             [k ? (0.0, 0.0) : (nothing, nothing) for k in vec(fixed)]
         end
         fit = seed_fit(r[1:nr], r[nr+1:end], hook)
-        Z = _seed(fit)
+        Z = _seed(fit, prior)
         push!(notes, "the missing cells were filled in by TMPinvi from the " *
                      (given ? "older" : "new") * " totals " *
                      (rescaled ? "(rescaled to their mean) " : "") *
@@ -789,7 +887,7 @@ function _older(ival, a_row, a_col, history, b, seed_fit, bounds_of, solver,
         return (; route, prior, fit, notes, limits, Z, learned=nothing,
                 u=nothing, open=nothing)
     end
-    (solver || zero_diagonal !== false && zero === false) &&
+    (solver || zero === false && zero_diagonal != false) &&
         _fail("TMPinvi is not used here: remove its options, the hooks and " *
               "zero_diagonal=true")
     update && route == "complete" &&
@@ -803,8 +901,9 @@ function _older(ival, a_row, a_col, history, b, seed_fit, bounds_of, solver,
     end
     if !isempty(tables)
         r, c = a[1:nr], a[nr+1:end]
+        known = _of(B, vec(abs.(ifelse.(miss, 0.0, prior))))
         G = try
-            _update(tables[end], r, c, tol, it)
+            _update(tables[end], r, c, tol, it, known)
         catch e
             e isa IGRASError || rethrow()
             _fail("the last earlier table cannot be updated to the older " *
@@ -837,7 +936,7 @@ function _newer(old, b, s, b_sub, s_sub, L, reports, conflict, level, update,
     net = b .- _of(B, offset)
     total = _totals(z, net, s, learned === nothing ? nothing : learned.tau2,
                     learned === nothing ? nothing : learned.phi, conflict,
-                    tol, B)
+                    tol, B, max.(1, abs.(b), _of(B, abs.(offset))))
     target = b .+ (total.estimate .- net)
     plus = _of(B, 1.0 .* (z .> 0)) .> 0
     minus = _of(B, 1.0 .* (z .< 0)) .> 0
