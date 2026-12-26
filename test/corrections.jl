@@ -1,5 +1,5 @@
 # Corrections of version 2.0.2, and rules that cases.csv does not reach.
-# cases2.csv is shared by all ports: inputs and results of 26 calls made with
+# cases2.csv is shared by all ports: inputs and results of 61 calls made with
 # the R package, one value per line (k: earlier table, i: row, j: column).
 # The function near is that of reconcile.jl.
 
@@ -37,7 +37,7 @@ end
 
 @testset "more saved cases" begin
     more = more_cases()
-    @test length(more) == 26
+    @test length(more) == 61
     for (case, args, out) in more
         # The first stage warns if the lines of a table differ by many orders.
         f = Base.CoreLogging.with_logger(Base.CoreLogging.NullLogger()) do
@@ -123,6 +123,38 @@ end
         @test_throws("se_row must be 0 or between 1e-100 and 1e+100",
                      igras(; a..., se_row=s))
     end
+    # With update the known cells of data stay as they are in ival.
+    known = copy(x)
+    known[2, 3] = NaN
+    older = (; a..., ival=known, a_row=sums(x)[1], a_col=sums(x)[2])
+    whole, kept = igras(; older...), igras(; older..., update=true)
+    @test kept.x == whole.x == whole.data
+    known[2, 3] = whole.x[2, 3]
+    @test kept.data == known
+    # The messages name the row or the column.
+    without(i, j) = (y = copy(x); y[i, j] .= 0; y)
+    old = without(3, :)
+    @test_throws("row 3 has no free cell but a nonzero exact total",
+                 igras(; a..., ival=old, history=[old], se_row=[1, 1, 0, 1]))
+    old = without(:, 2)
+    @test_throws("column 2 has no free cell but a nonzero exact total",
+                 igras(; a..., ival=old, history=[old], se_col=[1, 0, 1, 1]))
+    @test_throws("row 3 cannot reach the total",
+                 igras(; a..., b_row=r .+ (r[3] + 1) .* [0, 0, -1, 1],
+                       se_row=[1, 1, 0, 1]))
+    @test_throws("column 2 cannot reach the total",
+                 igras(; a..., b_col=c .+ (c[2] + 1) .* [0, -1, 1, 0],
+                       se_row=0, se_col=[1, 0, 1, 1]))
+    old = without(2:2, 4:4)
+    for z in ([1, NaN], [NaN, -1])
+        limits = fill(NaN, 16, 2)
+        limits[8, :] = z
+        @test_throws("bounds contradict the sign of a cell",
+                     igras(; a..., ival=old, history=[old], bounds=limits))
+    end
+    @test_throws("need at least one earlier table",
+                 igras(; a..., history=nothing, b_sub=[30.0], se_sub=1,
+                       sub=[ones(1, 2) zeros(1, 14)]))
     # A total that is lost in the rounding of much larger ones is named.
     x = fill(1e-3, 3, 3)
     x[1, 1] = 1e13
