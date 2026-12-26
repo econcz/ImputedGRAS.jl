@@ -14,10 +14,10 @@ The same estimator is available in Python ([pyigras](https://github.com/econcz/p
 
 ```julia
 using Pkg
-Pkg.add(url = "https://github.com/econcz/ImputedGRAS.jl")
+Pkg.add("ImputedGRAS")
 ```
 
-The package requires Julia ≥ 1.10 and depends on [TMPinvi.jl](https://github.com/econcz/TMPinvi.jl), which brings TMPinv.jl and CLSPModels.jl. Until these are registered in the General registry, add them first with `Pkg.add(url = ...)` from their GitHub repositories. The GRAS stage (`gras`) uses Base Julia only.
+The package requires Julia ≥ 1.10 and depends on [TMPinvi.jl](https://github.com/econcz/TMPinvi.jl), which brings TMPinv.jl and CLSPModels.jl. `Pkg.add` installs all of them from the General registry. The GRAS stage (`gras`) uses Base Julia only.
 
 ## [Quick Start](@id quick-start)
 

@@ -17,10 +17,10 @@ The same estimator is available in Python ([pyigras](https://github.com/econcz/p
 
 ```julia
 using Pkg
-Pkg.add(url = "https://github.com/econcz/ImputedGRAS.jl")
+Pkg.add("ImputedGRAS")
 ```
 
-The package requires Julia ≥ 1.10 and depends on [TMPinvi.jl](https://github.com/econcz/TMPinvi.jl), which brings TMPinv.jl and CLSPModels.jl. Until these are registered in the General registry, add them first with `Pkg.add(url = ...)` from their GitHub repositories. The GRAS stage (`gras`) uses Base Julia only. Run the tests with `Pkg.test("ImputedGRAS")`.
+The package requires Julia ≥ 1.10 and depends on [TMPinvi.jl](https://github.com/econcz/TMPinvi.jl), which brings TMPinv.jl and CLSPModels.jl. `Pkg.add` installs all of them from the General registry. The GRAS stage (`gras`) uses Base Julia only. Run the tests with `Pkg.test("ImputedGRAS")`.
 
 ```julia
 using ImputedGRAS
@@ -67,7 +67,7 @@ The [development documentation](https://econcz.github.io/ImputedGRAS.jl/dev/) fo
 
 **Mean WAPE in percent (lower is better)**
 
-| Case | iGRAS 2.0, huber | iGRAS 2.0, gls | iGRAS 1.0 | GLS balancing | Entropy, three points | Entropy, learned weight | Generalized cross-entropy | KRAS | MKRAS | MR-GRAS |
+| Case | iGRAS 2.0, huber | iGRAS 2.0, gls | iGRAS 1.0 (CLSP-PI + pure GRAS) | GLS balancing | Entropy, three points | Entropy, learned weight | Generalized cross-entropy | KRAS | MKRAS | MR-GRAS |
 |:---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | 1. Errors as stated, small | 8.63 | **8.60** | 32.58 | 9.37 | 9.90 | 9.22 | 11.06 | 9.84 | 9.03 | 9.48 |
 | 2. Errors as stated, large | 9.96 | **9.95** | 34.80 | 11.82 | 13.34 | 11.77 | 14.69 | 13.78 | 12.20 | 12.62 |
@@ -81,7 +81,7 @@ The [development documentation](https://econcz.github.io/ImputedGRAS.jl/dev/) fo
 | Seconds per table, 12 × 12 | 0.047 | 0.048 | 0.078 | 0.00021 | 0.00084 | 0.00062 | 0.00061 | 0.0026 | 0.00056 | 0.0064 |
 | Seconds per table, 30 × 12 | 0.092 | 0.090 | 0.82 | 0.00052 | 0.0022 | 0.0016 | 0.0014 | 0.0027 | 0.00059 | 0.010 |
 
-*Note.* Mean WAPE over the draws that all methods solved; lower is better. `=` marks a tie (the difference from iGRAS 2.0 with `reports = "huber"` is within 2 Monte Carlo standard errors), **bold type** a method that is more accurate than iGRAS 2.0 with `reports = "huber"`. Wrong signs are counted in the tables with negative cells. Seconds: median on one core (Apple M5 Max); for iGRAS 2.0 they include the completion of the older table and the learning from the earlier ones, for the methods below iGRAS 1.0 they do not. Design: a new table is estimated from an older table with missing cells, three earlier tables, and totals and subtotals with errors; 10,240 draws, seed 62000000, December 26, 2026, rigras 2.0.0 on R 4.5.3. Results on simulated tables need not hold for a given real table. iGRAS 1.0 is used in one call: it fills in the missing cells from the new totals. In a check with 640 draws of case 1 its WAPE fell from 32.8 to 14.3 when the older table was first completed to its own totals.
+*Note.* Mean WAPE over the draws that all methods solved; lower is better. `=` marks a tie (the difference from iGRAS 2.0 with `reports = "huber"` is within 2 Monte Carlo standard errors), **bold type** a method that is more accurate than iGRAS 2.0 with `reports = "huber"`. Wrong signs are counted in the tables with negative cells. Seconds: median on one core (Apple M5 Max); for iGRAS 2.0 they include the completion of the older table and the learning from the earlier ones, for the methods after iGRAS 1.0 they do not. Design: a new table is estimated from an older table with missing cells, three earlier tables, and totals and subtotals with errors; 10,240 draws, seed 62000000, December 26, 2026, rigras 2.0.0 on R 4.5.3. Results on simulated tables need not hold for a given real table. iGRAS 1.0 fills in the missing cells by convex least squares programming with prior information (CLSP-PI) and balances the completed table by pure GRAS. It is used in one call: the missing cells are filled in from the new totals. In a check with 640 draws of case 1 its WAPE fell from 32.8 to 14.3 when the older table was first completed to its own totals.
 
 The [manual](https://econcz.github.io/ImputedGRAS.jl/dev/uncertain/#monte-carlo-comparison) has more results.
 
