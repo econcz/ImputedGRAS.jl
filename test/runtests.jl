@@ -250,3 +250,5 @@ end
     @test g.row_error < 1e-6
     @test_logs gras(a, [0,0], [0,0])
 end
+
+include("reconcile.jl")

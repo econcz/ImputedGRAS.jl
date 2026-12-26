@@ -1,0 +1,231 @@
+# Version 2.0: older totals, uncertain totals, subtotals, standard errors.
+# cases.csv is shared by all ports: inputs and results of 19 calls made with
+# the R package, one value per line (k: earlier table, i: row, j: column).
+using LinearAlgebra, Random
+
+const IG = ImputedGRAS
+
+const FLAGS = Dict("gls" => (reports="gls",),
+                   "rescale" => (conflict="rescale",),
+                   "no_impute" => (impute=false,),
+                   "exact_diagonal" => (zero_diagonal="exact",),
+                   "tmpinvi_r1_alpha1" => (r=1, alpha=1))
+
+function saved_cases()
+    table(z) = (m = fill(NaN, maximum(t -> t.i, z), maximum(t -> t.j, z));
+                foreach(t -> m[t.i, t.j] = t.v, z); m)
+    lines = Dict{String,Dict{String,Vector{Any}}}()
+    for line in Iterators.drop(eachline(joinpath(@__DIR__, "cases.csv")), 1)
+        case, name, k, i, j, v = split(line, ',')
+        z = get!(get!(lines, case, Dict{String,Vector{Any}}()), name, [])
+        push!(z, (k=parse(Int, k), i=parse(Int, i), j=parse(Int, j),
+                  v=parse(Float64, v)))
+    end
+    saved = Dict{String,Any}()
+    for (case, names) in lines
+        args = (gras_tolerance=1e-12, gras_iterations=20000)
+        out = Dict{String,Matrix{Float64}}()
+        for (name, z) in names
+            if startswith(name, "out_")
+                out[chopprefix(name, "out_")] = table(z)
+            elseif haskey(FLAGS, name)
+                args = (; args..., FLAGS[name]...)
+            else
+                v = name == "history" ?
+                        [table(filter(t -> t.k == k, z))
+                         for k in 1:maximum(t -> t.k, z)] :
+                    name == "level" ? z[1].v :
+                    name in ("ival", "sub", "bounds") ? table(z) :
+                    vec(table(z))
+                args = (; args..., Symbol(name) => v)
+            end
+        end
+        saved[case] = (; args, out)
+    end
+    saved
+end
+const SAVED = saved_cases()
+
+function near(a, b, tol=1e-9)
+    a, b = vec(collect(a)), vec(collect(b))
+    isnan.(a) == isnan.(b) || return false
+    k = .!isnan.(b)
+    maximum(abs, (a .- b)[k]; init=0.0) <=
+        tol*max(maximum(abs, b[k]; init=0.0), 1e-3)
+end
+
+@testset "saved cases of version 2.0" begin
+    @test length(SAVED) == 19
+    for (case, (args, out)) in SAVED
+        f = igras(; args...)
+        if startswith(case, "version1")
+            @test f.reconcile === f.se === f.lower === f.upper === nothing
+        else
+            @test f.reconcile isa Reconciliation
+        end
+        for (name, v) in out
+            part = split(name, '_')
+            w = name == "seed" ? f.x_seed :
+                name in ("x", "se", "lower", "upper") ?
+                    getfield(f, Symbol(name)) :
+                length(part) == 2 ?
+                    getfield(f.reconcile, Symbol(part[1]))[Symbol(part[2])] :
+                    getfield(f.reconcile, Symbol(name))
+            ok = near(w, v, name in ("x", "seed", "se", "lower", "upper") ?
+                            1e-9 : 1e-8)
+            ok || @error "saved case differs" case name
+            @test ok
+        end
+    end
+end
+
+@testset "calls of version 1.0" begin
+    a = SAVED["version1_tmpinvi"].args
+    f, g = igras(; a...), igras(; a..., reports="gls", level=.5)
+    @test f.x == g.x && g.reconcile === nothing
+    @test propertynames(summary(g)) == (:seed, :gras)
+end
+
+@testset "signs, zeros and exact information" begin
+    for case in ("negative_cells", "empty_lines", "zero_diagonal",
+                 "cell_limit")
+        f = igras(; SAVED[case].args...)
+        @test sign.(f.x) == sign.(f.x_seed)
+    end
+    a = SAVED["exact_subtotals"].args
+    f = igras(; a...)
+    @test near(sum(f.x; dims=2), a.b_row, 1e-10)
+    @test near(sum(f.x; dims=1), a.b_col, 1e-10)
+    @test near(a.sub*vec(permutedims(f.x)), a.b_sub, 1e-10)
+    a, more = SAVED["exact_totals"].args, SAVED["user_bounds"].args
+    f = igras(; a..., more.b_sub, more.se_sub, more.sub)
+    @test near(sum(f.x; dims=2), a.b_row, 1e-10)
+    @test all(iszero, f.reconcile.rows.se)
+end
+
+@testset "order of lines and units" begin
+    a = SAVED["gross_error_huber"].args
+    f, p, q = igras(; a...), [3, 1, 4, 2], [5, 2, 1, 4, 3]
+    cells = permutedims(reshape(1:20, 5, 4))[p, q]
+    g = igras(; a..., ival=a.ival[p, q], history=[x[p, q] for x in a.history],
+              b_row=a.b_row[p], se_row=a.se_row[p], a_row=a.a_row[p],
+              b_col=a.b_col[q], se_col=a.se_col[q], a_col=a.a_col[q],
+              sub=a.sub[:, vec(permutedims(cells))])
+    @test near(g.x, f.x[p, q]) && near(g.se, f.se[p, q])
+    larger = (; (n => 1000 .* a[n] for n in (:ival, :b_row, :b_col, :se_row,
+                 :se_col, :a_row, :a_col, :b_sub, :se_sub, :history))...)
+    g = igras(; a..., larger...)
+    @test near(g.x ./ 1000, f.x) && near(g.se ./ 1000, f.se)
+end
+
+@testset "information never increases a standard error" begin
+    # Only if the standard errors use the variance law of the weights.
+    rng, B = Xoshiro(4), IG._Sums(5, 4)
+    for _ in 1:20
+        z = randexp(rng, 20) .* rand(rng, [1, 1, 1, -1], 20)
+        b = IG._of(B, z) .+ .05 .* randn(rng, 9)
+        total = IG._totals(z, b, fill(.05, 9), [.01, .02], .1, "error",
+                           1e-10, B)
+        t = total.estimate
+        y = vec(IG._update(reshape(z, 5, 4), t[1:5], t[6:9], 1e-12, 20000))
+        cov, om = IG._Covariance(abs.(y), total, B), .1 .* abs.(y)
+        L = 1.0 .* (rand(rng, 3, 20) .< .3)
+        L[:, 1] .= 1
+        se = map(0:3) do m
+            M = L[1:m, :]
+            now = IG._subtotals(y, om, v -> IG._times(cov, om, v), M,
+                                M*y .+ .1 .* randn(rng, m), fill(.1, m),
+                                fill(-Inf, 20), fill(Inf, 20), "gls")
+            IG._standard_errors(om, cov, nothing, M, now.K, now.s1, total.S,
+                                B)
+        end
+        @test all(all(se[m+1].cell .<= se[m].cell .+ 1e-9) &&
+                  all(se[m+1].line .<= se[m].line .+ 1e-9) for m in 1:3)
+    end
+end
+
+@testset "huber weights have one solution" begin
+    rng, B = Xoshiro(5), IG._Sums(5, 4)
+    z = randexp(rng, 20)
+    total = IG._totals(z, IG._of(B, z), fill(.05, 9), [.01, .02], .1, "error",
+                       1e-10, B)
+    cov, om = IG._Covariance(z, total, B), .1 .* z
+    L = 1.0 .* (rand(rng, 4, 20) .< .4)
+    b = L*z .* [1, 1.6, .5, 1.02]
+    s = .05 .* b
+    fit(start) = IG._subtotals(z, om, v -> IG._times(cov, om, v), L, b, s,
+                               1e-4 .* z, fill(Inf, 20), "huber", start)
+    f = fit(s.^2)
+    @test any(f.s1 .> s.^2)
+    @test near(s.^2 ./ f.s1, min.(1, 1.345 .* s ./ abs.(b .- L*f.x)), 1e-5)
+    @test all(near(fit(s.^2 .* exp.(4 .* rand(rng, 4))).x, f.x, 1e-5)
+              for _ in 1:5)
+end
+
+@testset "limits give the nearest point" begin
+    rng, lo, hi, tol = Xoshiro(6), fill(-.3, 8), fill(.4, 8), fill(1e-12, 8)
+    for _ in 1:30
+        A = randn(rng, 8, 8)
+        V, x0 = A'A, randn(rng, 8)
+        x, held = IG._limited(x0, lo, hi, tol, p -> V[:, p])
+        @test all(lo .- 1e-9 .<= x .<= hi .+ 1e-9)
+        # x = x0 + V nu: nu > 0 at lower, < 0 at upper limits, 0 elsewhere
+        nu = V \ (x .- x0)
+        @test maximum(abs, nu[setdiff(1:8, held)]; init=0.0) <=
+              1e-6*max(maximum(abs, nu), 1)
+        @test all(nu[held] .* ifelse.(x[held] .< 0, 1, -1) .> 0)
+    end
+    V = [1.0 -1; -1 1]
+    @test_throws "no table meets" IG._limited(zeros(2), ones(2), fill(2.0, 2),
+                                              fill(1e-12, 2), p -> V[:, p])
+end
+
+@testset "wrong inputs of version 2.0" begin
+    a = SAVED["gross_error_huber"].args
+    for (message, new) in (
+            ("subtotals need b_sub", (sub=nothing,)),
+            ("at least one earlier table", (history=nothing, r=1, alpha=1)),
+            ("inconsistent grand totals", (se_row=0, se_col=0)),
+            ("se_sub must not be negative", (se_sub=-1,)),
+            ("one row per subtotal", (sub=a.sub[:, 2:end],)),
+            ("level must be a number between 0 and 1", (level=95,)),
+            ("history[1] must be a complete",
+             (history=[a.history[1][2:end, :]],)),
+            ("TMPinvi is not used here", (alpha=1,)),
+            ("a_col must hold 5 finite numbers", (a_col=nothing,)),
+            ("cannot be updated to the older", (a_row=1.01 .* a.a_row,)),
+            ("must have the same sign", (b_row=-a.b_row, b_col=-a.b_col)),
+            ("must be complete", (impute=false,)),
+            ("bounds contradict the sign", (bounds=(nothing, 0),)),
+            ("update=true needs missing cells",
+             (ival=a.history[3], a_row=nothing, a_col=nothing, update=true)),
+            ("reports must be", (reports="student",)),
+            ("conflict must be", (conflict="ignore",)))
+        @test_throws message igras(; a..., new...)
+        @test_throws IGRASError igras(; a..., new...)
+    end
+end
+
+@testset "older totals and determined cells" begin
+    a = SAVED["noisy_totals"].args
+    a_row, a_col = vec(sum(a.ival; dims=2)), vec(sum(a.ival; dims=1))
+    @test igras(; a...).x == igras(; a..., a_row, a_col).x
+    @test_throws "its sums differ" igras(; a..., a_row=1.1 .* a_row, a_col)
+    # A cell that is given by a total takes its sign from the total.
+    history = SAVED["missing_cells"].args.history
+    A = copy(history[3])
+    A[2, 3] *= -1
+    r, c = vec(sum(A; dims=2)), vec(sum(A; dims=1))
+    ival = Matrix{Union{Missing,Float64}}(A)
+    ival[2, 3] = missing
+    f = igras(; b_row=r, b_col=c, ival, a_row=r, a_col=c, history)
+    @test near(f.x_seed, A, 1e-10)
+end
+
+@testset "printed reconciliation" begin
+    f = igras(; SAVED["one_earlier_table"].args...)
+    text = sprint(show, MIME"text/plain"(), f)
+    @test occursin("Learned from 1 earlier update:", text)
+    @test occursin("instead of 3", text)
+    @test summary(f).reconcile === f.reconcile
+end

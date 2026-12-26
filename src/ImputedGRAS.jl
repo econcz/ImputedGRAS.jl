@@ -9,14 +9,19 @@ the zeros and the fixed cells of the seed.
 
 [`igras`](@ref) runs both stages; `igras(...; impute=false)` and
 [`gras`](@ref) balance a complete table without the first stage (pure
-GRAS). Version 1.0.2 implements the methodology of version 1.0.2 of the
-Python package pyigras; the GRAS step follows Temurshoev, Miller and
-Bouwmeester (2013).
+GRAS). Since version 2.0 `igras` can also use totals of the older table,
+uncertain new totals, subtotals and earlier tables, and then returns
+standard errors. Version 2.0.0 implements the methodology of version 2.0.0
+of the R package rigras and the Python package pyigras; the GRAS step
+follows Temurshoev, Miller and Bouwmeester (2013).
 """
 module ImputedGRAS
 
 import TMPinvi
-export igras, gras, IGRASResult, GRASResult, IGRASError
+using LinearAlgebra: I, Symmetric, diag, diagm, dot, eigen
+using Logging: NullLogger, with_logger
+using SpecialFunctions: erfinv
+export igras, gras, IGRASResult, GRASResult, Reconciliation, IGRASError
 
 """
     IGRASError(msg)
@@ -73,6 +78,35 @@ exceptions raised inside the hooks propagate unchanged.
 - `GRAS did not converge in … sweeps at tolerance … (error …); allow
   more sweeps or a looser tolerance`: the sweep limit was reached.
 
+**Totals, subtotals and earlier tables**
+- `… must hold … finite numbers` / `… must not be negative` / `… must be a
+  complete finite numeric … x … matrix` / `sub must hold 0 and 1, …` /
+  `subtotals need b_sub (values) and sub (cells)` / `level must be a
+  number between 0 and 1` / `reports must be …` / `conflict must be …`:
+  the form of the new keywords.
+- `inconsistent grand totals: …`: exact totals disagree; state their
+  standard errors or use `conflict="rescale"`.
+- `grand totals of different sign cannot be rescaled` / `the grand totals
+  of the older table and of the new totals must have the same sign` / `the
+  totals of a separate block of the table disagree` / `the exact totals of
+  a separate block of the table disagree`: the totals cannot be reconciled.
+- `… has no free cell but a nonzero exact total` / `… cannot reach the
+  total … with cells of one sign`: a row or column cannot meet its total.
+- `a_row and a_col have different sums` / `ival is complete, but its sums
+  differ from a_row and a_col` / `a_row and a_col disagree with the known
+  cells of ival`: the totals of the older table.
+- `the last earlier table cannot be updated to the older totals: …` / `the
+  missing cells cannot meet the totals a_row and a_col with the signs of
+  the last earlier table; …`: a cell or a total changed its sign; supply
+  the cell.
+- `subtotals with standard errors, … need at least one earlier table in
+  history: …`: without it the size of the update errors is unknown.
+- `no table meets the exact totals, exact subtotals and bounds` / `exact
+  subtotal … contradicts …` / `bounds contradict the sign of a cell`: the
+  exact information is contradictory.
+- `TMPinvi is not used here: …` / `update=true needs missing cells in
+  ival`: keywords of the first stage without that stage.
+
 **Warning (`@warn` log record)**
 - `GRAS: row … misses its target … by … (nonzero targets missed by at
   least their own size: …); tighten the tolerance if such totals matter`:
@@ -86,6 +120,7 @@ Base.showerror(io::IO, err::IGRASError) = print(io, err.msg)
 _fail(msg) = throw(IGRASError(msg))
 
 include("balance.jl")
+include("reconcile.jl")
 
 """
     IGRASResult
@@ -96,9 +131,11 @@ Printing a result shows the kind of seed and the GRAS diagnostics.
 
 # Fields
 - `x_seed::Matrix{Float64}`: the seed, i.e. the complete table fitted by
-  TMPinvi (or the supplied table after `impute=false`).
+  TMPinvi (or the supplied table after `impute=false`). With the keywords
+  of version 2.0 it is the completed older table.
 - `x::Matrix{Float64}`: the balanced table; its rows and columns add up
-  to `b_row` and `b_col` within the tolerance.
+  to `b_row` and `b_col` within the tolerance. With the keywords of
+  version 2.0 it is the final table, after the subtotals and bounds.
 - `data::Matrix{Float64}`: the completed data, `x` with the observed cells
   of `ival` restored if `update=true` (its totals then need not hold);
   otherwise a copy of `x`.
@@ -112,9 +149,17 @@ Printing a result shows the kind of seed and the GRAS diagnostics.
   of the TMPinvi result (one model or one model per block of a reduced
   fit). They refer to the first stage; the GRAS sweeps and convergence are
   in `gras`.
+- `se`, `lower`, `upper::Union{Nothing,Matrix{Float64}}`: the standard
+  errors and intervals of the cells; `NaN` for a cell at a limit and
+  without earlier tables.
+- `reconcile::Union{Nothing,Reconciliation}`: what was done to the totals
+  and subtotals and what was learned from the earlier tables, see
+  [`Reconciliation`](@ref).
 
-After `impute=false`, `fit`, `full`, `model`, `replaced`, `sweeps`,
-`converged` and `check` are `nothing`.
+After `impute=false` and without a call of TMPinvi, `fit`, `full`, `model`,
+`replaced`, `sweeps`, `converged` and `check` are `nothing`. If no keyword
+of version 2.0 was used, `se`, `lower`, `upper` and `reconcile` are
+`nothing`.
 """
 struct IGRASResult{M,C}
     x_seed::Matrix{Float64}
@@ -128,9 +173,16 @@ struct IGRASResult{M,C}
     sweeps::Union{Nothing,Int}
     converged::Union{Nothing,Bool}
     check::C
+    se::Union{Nothing,Matrix{Float64}}
+    lower::Union{Nothing,Matrix{Float64}}
+    upper::Union{Nothing,Matrix{Float64}}
+    reconcile::Union{Nothing,Reconciliation}
 end
+IGRASResult(first_eleven::Vararg{Any,11}) =
+    IGRASResult(first_eleven..., nothing, nothing, nothing, nothing)
 
 function Base.show(io::IO, ::MIME"text/plain", f::IGRASResult)
+    f.reconcile === nothing || return show(io, MIME"text/plain"(), f.reconcile)
     println(io, f.fit === nothing ? "iGRAS: supplied table (no imputation)" :
                 f.full ? "iGRAS: TMPinvi full seed" :
                 "iGRAS: TMPinvi reduced seed")
@@ -142,21 +194,38 @@ end
 
 Return a named tuple `(seed, gras)`: `seed` is the summary of the TMPinvi
 fit (of the one-based block `i` of a reduced fit) and `gras` the
-[`GRASResult`](@ref). After `impute=false`, `seed` is `nothing`.
+[`GRASResult`](@ref). After `impute=false`, `seed` is `nothing`. If a
+keyword of version 2.0 was used, the tuple also has the
+[`Reconciliation`](@ref) `reconcile`.
 """
-Base.summary(f::IGRASResult, i=nothing) =
-    (seed=f.fit === nothing ? nothing : summary(f.fit, i), gras=f.gras)
+function Base.summary(f::IGRASResult, i=nothing)
+    s = (seed=f.fit === nothing ? nothing : summary(f.fit, i), gras=f.gras)
+    f.reconcile === nothing ? s : (; s..., reconcile=f.reconcile)
+end
 
 function _seed(fit)
     any(fit.replaced) && _fail("cannot balance a fit with replaced cells")
     copy(fit.x)
 end
 
+function _ungrouped(options)
+    S = get(options, :S, nothing)
+    if get(options, :i, 1) != 1 || get(options, :j, 1) != 1 ||
+       get(options, :symmetric, false) != false ||
+       get(options, :Z, nothing) !== nothing ||
+       (S !== nothing && !iszero(S))
+        _fail("require ungrouped equality margins without Z or symmetric")
+    end
+end
+
 """
     igras(; b_row, b_col, ival=nothing, bounds=nothing, ibounds=nothing,
           preestimation=nothing, postestimation=nothing, update=false,
           zero_diagonal=false, gras_tolerance=1e-10, gras_iterations=1000,
-          impute=true, kwargs...) -> IGRASResult
+          impute=true, a_row=nothing, a_col=nothing, se_row=nothing,
+          se_col=nothing, b_sub=nothing, se_sub=nothing, sub=nothing,
+          history=nothing, reports="huber", conflict="error", level=0.95,
+          kwargs...) -> IGRASResult
 
 Impute the missing cells of a table with TMPinvi and balance the whole
 table by generalized RAS (GRAS).
@@ -220,6 +289,28 @@ nonnegative seed GRAS is classical RAS, i.e. iterative proportional fitting.
   and `zero_diagonal="exact"` still apply; solver options, hooks,
   `update` and the soft `zero_diagonal=true` belong to the first stage
   and are errors. `true` by default.
+- `a_row`, `a_col`: the row and column totals of the older table `ival`.
+  They are needed if `ival` has unknown cells and `history` is given. A
+  complete `ival` has its own totals.
+- `se_row`, `se_col`: the standard errors of the new totals `b_row` and
+  `b_col`, in the units of the table (one number for all is enough). `0` or
+  `nothing` means exact.
+- `b_sub`, `se_sub`: known sums of some cells of the new table (subtotals)
+  and their standard errors (one number for all is enough). `0` or
+  `nothing` means exact.
+- `sub`: the cells of each subtotal, a matrix with one row per subtotal
+  and one column per cell and 1 for the cells that belong to it. The cells
+  are taken row by row, as in `bounds`.
+- `history`: a vector of earlier complete tables with the same rows and
+  columns, oldest first and equally spaced in time; the last one is one
+  step before `ival`. The last three are used.
+- `reports`: the weights of the uncertain subtotals. With `"huber"` (the
+  default) a subtotal that is far from the rest of the information loses
+  weight; with `"gls"` the stated standard errors are taken literally.
+- `conflict`: what to do if all totals are exact but their two sums differ:
+  `"error"` (the default), or `"rescale"` to move both sums to their mean.
+- `level`: the level of the intervals `lower` and `upper`, in `(0, 1)`;
+  `0.95` by default.
 - `kwargs...`: other keywords go to TMPinvi, e.g. `r=1`, `alpha=1` (L2)
   or `reduced=(3,3)` (block sweeps).
 
@@ -246,9 +337,39 @@ igras(b_row=[13.75, -8.5], b_col=[8.5, -5.25, 2],
 function igras(; b_row, b_col, ival=nothing, bounds=nothing, ibounds=nothing,
                preestimation=nothing, postestimation=nothing, update=false,
                zero_diagonal=false, gras_tolerance=1e-10,
-               gras_iterations=1000, impute=true, kwargs...)
-    rows, cols = _controls(b_row, b_col, gras_tolerance, gras_iterations)
+               gras_iterations=1000, impute=true, a_row=nothing,
+               a_col=nothing, se_row=nothing, se_col=nothing, b_sub=nothing,
+               se_sub=nothing, sub=nothing, history=nothing, reports="huber",
+               conflict="error", level=0.95, kwargs...)
+    reports in ("huber", "gls") ||
+        _fail("reports must be \"huber\" or \"gls\"")
+    conflict in ("error", "rescale") ||
+        _fail("conflict must be \"error\" or \"rescale\"")
     impute isa Bool || _fail("impute must be true or false")
+    # Without a new keyword the code of version 1.0 runs unchanged.
+    if conflict == "rescale" ||
+       any(!isnothing, (a_row, a_col, se_row, se_col, b_sub, se_sub, sub,
+                        history))
+        _ungrouped(kwargs)
+        fit(r, c, hook) =
+            TMPinvi.tmpinvi(; b_row=r, b_col=c, ival, ibounds=hook,
+                            preestimation, postestimation, update,
+                            zero_diagonal, kwargs...)
+        bounds_of(v) = ibounds === nothing ? bounds :
+                       ibounds isa Function ? ibounds(v) : ibounds
+        hooked = preestimation !== nothing
+        solver = !isempty(kwargs) || hooked || postestimation !== nothing
+        n = _reconcile(b_row, b_col, ival, fit, bounds_of, solver, hooked,
+                       impute, Bool(update), zero_diagonal, gras_tolerance,
+                       gras_iterations, a_row, a_col, se_row, se_col, b_sub,
+                       se_sub, sub, history, reports, conflict, level)
+        stage = n.fit === nothing ? ntuple(_ -> nothing, 6) :
+                (n.fit.full, n.fit.model, n.fit.replaced, n.fit.sweeps,
+                 n.fit.converged, n.fit.check)
+        return IGRASResult(n.seed, n.x, n.data, n.fit, n.gras, stage...,
+                           n.se, n.lower, n.upper, n.reconcile)
+    end
+    rows, cols = _controls(b_row, b_col, gras_tolerance, gras_iterations)
     if !impute
         if !isempty(kwargs) || preestimation !== nothing ||
            postestimation !== nothing || update != false ||
@@ -268,13 +389,7 @@ function igras(; b_row, b_col, ival=nothing, bounds=nothing, ibounds=nothing,
         return IGRASResult(seed, g.x, copy(g.x), nothing, g, nothing,
                            nothing, nothing, nothing, nothing, nothing)
     end
-    S = get(kwargs, :S, nothing)
-    if get(kwargs, :i, 1) != 1 || get(kwargs, :j, 1) != 1 ||
-       get(kwargs, :symmetric, false) != false ||
-       get(kwargs, :Z, nothing) !== nothing ||
-       (S !== nothing && !iszero(S))
-        _fail("require ungrouped equality margins without Z or symmetric")
-    end
+    _ungrouped(kwargs)
     # Stock TMPinvi calls this once after validating and processing ival.
     prior = limits = nothing
     function resolve(v)
