@@ -52,9 +52,13 @@ end
                 length(part) == 2 ?
                     getfield(f.reconcile, Symbol(part[1]))[Symbol(part[2])] :
                     getfield(f.reconcile, Symbol(name))
-            # The same cells are zero, and very small cells are not lost.
+            # The same cells are zero, and very small cells are not lost. The
+            # ends of the intervals are as exact as the standard errors.
             ok = name in ("x", "seed") ?
                  near(w, v, 1e-9) && all(abs.(w .- v) .<= 0.01 .* abs.(v)) :
+                 name in ("lower", "upper") ?
+                 near(w, v, 1e-6, maximum(filter(!isnan, out["se"]);
+                                          init=1e-3)) :
                  near(w, v, 1e-6)
             ok || @error "saved case differs" case name
             @test ok

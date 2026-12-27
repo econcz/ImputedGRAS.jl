@@ -6,16 +6,17 @@ using LinearAlgebra, Random
 const IG = ImputedGRAS
 
 const FLAGS = Dict("gls" => (reports="gls",),
+                   "bounded" => (reports="bounded",),
                    "rescale" => (conflict="rescale",),
                    "no_impute" => (impute=false,),
                    "exact_diagonal" => (zero_diagonal="exact",),
                    "tmpinvi_r1_alpha1" => (r=1, alpha=1))
 
-function saved_cases()
+function saved_cases(file)
     table(z) = (m = fill(NaN, maximum(t -> t.i, z), maximum(t -> t.j, z));
                 foreach(t -> m[t.i, t.j] = t.v, z); m)
     lines = Dict{String,Dict{String,Vector{Any}}}()
-    for line in Iterators.drop(eachline(joinpath(@__DIR__, "cases.csv")), 1)
+    for line in Iterators.drop(eachline(joinpath(@__DIR__, file)), 1)
         case, name, k, i, j, v = split(line, ',')
         z = get!(get!(lines, case, Dict{String,Vector{Any}}()), name, [])
         push!(z, (k=parse(Int, k), i=parse(Int, i), j=parse(Int, j),
@@ -26,7 +27,7 @@ function saved_cases()
         args = (gras_tolerance=1e-12, gras_iterations=20000)
         out = Dict{String,Matrix{Float64}}()
         for (name, z) in names
-            if startswith(name, "out_")
+            if startswith(name, "out_") || startswith(name, "note_")
                 out[chopprefix(name, "out_")] = table(z)
             elseif haskey(FLAGS, name)
                 args = (; args..., FLAGS[name]...)
@@ -34,7 +35,8 @@ function saved_cases()
                 v = name == "history" ?
                         [table(filter(t -> t.k == k, z))
                          for k in 1:maximum(t -> t.k, z)] :
-                    name == "level" ? z[1].v :
+                    name == "level" || length(z) == 1 && name == "doubt" ?
+                        z[1].v :
                     name in ("ival", "sub", "bounds") ? table(z) :
                     vec(table(z))
                 args = (; args..., Symbol(name) => v)
@@ -44,14 +46,14 @@ function saved_cases()
     end
     saved
 end
-const SAVED = saved_cases()
+const SAVED = saved_cases("cases.csv")
 
-function near(a, b, tol=1e-9)
+function near(a, b, tol=1e-9, size=1e-3)
     a, b = vec(collect(a)), vec(collect(b))
     isnan.(a) == isnan.(b) || return false
     k = .!isnan.(b)
     maximum(abs, (a .- b)[k]; init=0.0) <=
-        tol*max(maximum(abs, b[k]; init=0.0), 1e-3)
+        tol*max(maximum(abs, b[k]; init=0.0), size)
 end
 
 @testset "saved cases of version 2.0" begin
@@ -82,7 +84,7 @@ end
 
 @testset "calls of version 1.0" begin
     a = SAVED["version1_tmpinvi"].args
-    f, g = igras(; a...), igras(; a..., reports="gls", level=.5)
+    f, g = igras(; a...), igras(; a..., reports="gls", level=.5, doubt=true)
     @test f.x == g.x && g.reconcile === nothing
     @test propertynames(summary(g)) == (:seed, :gras)
 end
@@ -151,7 +153,8 @@ end
         se = map(0:3) do m
             M = L[1:m, :]
             now = step4(y, cov, .1, M, M*y .+ .1 .* randn(rng, m), fill(.1, m))
-            IG._standard_errors(parts, M, now.K, now.s1, B, now.exact)
+            IG._standard_errors(IG._sources(parts, M), M, now.K, now.s1, B,
+                                now.exact)
         end
         @test all(all(se[m+1].cell .<= se[m].cell .+ 1e-9) &&
                   all(se[m+1].line .<= se[m].line .+ 1e-9) for m in 1:3)
@@ -293,7 +296,7 @@ end
     @test summary(f).reconcile === f.reconcile
     # The same text in all packages.
     f = igras(; SAVED["gross_error_huber"].args...)
-    @test split(sprint(show, MIME"text/plain"(), f), '\n') == [
+    @test split(sprint(show, MIME"text/plain"(), f), '\n')[1:4] == [
         "iGRAS: older table completed with an earlier table",
         "Totals: reconciled, largest change 0.748 stated standard errors",
         "Subtotals: 3 (huber), largest change 13.3 stated standard errors, " *

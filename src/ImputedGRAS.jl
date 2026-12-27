@@ -11,14 +11,15 @@ the zeros and the fixed cells of the seed.
 [`gras`](@ref) balance a complete table without the first stage (pure
 GRAS). Since version 2.0 `igras` can also use totals of the older table,
 uncertain new totals, subtotals and earlier tables, and then returns
-standard errors. Version 2.0.2 implements the methodology of version 2.0.2
+standard errors. Version 2.1.0 implements the methodology of version 2.1.0
 of the R package rigras and the Python package pyigras; the GRAS step
 follows Temurshoev, Miller and Bouwmeester (2013).
 """
 module ImputedGRAS
 
 import TMPinvi
-using LinearAlgebra: I, diag, diagm, dot, qr, svd
+using LinearAlgebra: I, Symmetric, cholesky, diag, diagm, dot, logabsdet, qr,
+                     svd
 using Logging: NullLogger, with_logger
 using SpecialFunctions: erfinv
 export igras, gras, IGRASResult, GRASResult, Reconciliation, IGRASError
@@ -83,8 +84,11 @@ exceptions raised inside the hooks propagate unchanged.
   `… must not be negative` / `… must be 0 or between 1e-100 and 1e+100` /
   `… must be a complete finite numeric … x … matrix` / `sub must hold 0
   and 1, …` / `subtotals need b_sub (values) and sub (cells)` / `level must
-  be a number between 0 and 1` / `reports must be …` / `conflict must be …`
-  / `update must be true or false`: the form of the new keywords.
+  be a number between 0 and 1` / `doubt must be …` / `reports must be …` /
+  `conflict must be …` / `update must be true or false`: the form of the
+  new keywords.
+- `doubt: more than 10 subtotals report the same sum of cells`: combine some
+  of these reports into one.
 - `inconsistent grand totals: …`: exact totals disagree; state their
   standard errors or use `conflict="rescale"`.
 - `grand totals of different sign cannot be rescaled` / `the grand totals
@@ -126,6 +130,7 @@ Base.showerror(io::IO, err::IGRASError) = print(io, err.msg)
 _fail(msg) = throw(IGRASError(msg))
 
 include("balance.jl")
+include("doubt.jl")
 include("reconcile.jl")
 
 """
@@ -242,7 +247,7 @@ end
           impute=true, a_row=nothing, a_col=nothing, se_row=nothing,
           se_col=nothing, b_sub=nothing, se_sub=nothing, sub=nothing,
           history=nothing, reports="huber", conflict="error", level=0.95,
-          kwargs...) -> IGRASResult
+          doubt=false, kwargs...) -> IGRASResult
 
 Impute the missing cells of a table with TMPinvi and balance the whole
 table by generalized RAS (GRAS).
@@ -334,10 +339,18 @@ nonnegative seed GRAS is classical RAS, i.e. iterative proportional fitting.
 - `reports`: the weights of the uncertain subtotals. With `"huber"` (the
   default) a subtotal that is far from the rest of the information loses
   weight; with `"gls"` the stated standard errors are taken literally.
+  `"bounded"` (version 2.1) also limits the pull of very precise subtotals.
 - `conflict`: what to do if all totals are exact but their two sums differ:
   `"error"` (the default), or `"rescale"` to move both sums to their mean.
 - `level`: the level of the intervals `lower` and `upper`, in `(0, 1)`;
   `0.95` by default.
+- `doubt`: `true`, `false` (the default), or one or two numbers from 0 to
+  0.5. If `true`, the standard errors also cover the doubt whether a
+  subtotal or the updated table is wrong where the two are far apart
+  (version 2.1, see the extended help); the table does not change. The prior
+  probabilities of a wrong report and of a wrong sum of the table are 0.02
+  and 0.02. Two numbers replace them, one number replaces both. `0` means
+  that this figure is never wrong.
 - `kwargs...`: other keywords go to TMPinvi, e.g. `r=1`, `alpha=1` (L2)
   or `reduced=(3,3)` (block sweeps).
 
@@ -435,10 +448,21 @@ a matrix M.
    sign, and `bounds` are imposed.
 
    With `reports="huber"` the variance `u^2` of a subtotal at the distance e
-   from the final table is replaced by `u^2 max(1, |e| / (1.345 u))` (Huber,
-   1964), so that its pull no longer grows with the distance. With
-   `reports="gls"` the stated standard errors are taken literally. Exact
+   from the final table is replaced by `u^2 max(1, |e| / (k u))` with
+   `k = 1.345` (Huber, 1964), so that its pull no longer grows with the
+   distance. With `reports="bounded"` (version 2.1) a subtotal that is more
+   precise than the updated table has the smaller constant
+   `k = min(1.345, 1.96 u sqrt(p))`, where p is its diagonal element of
+   `P = (L V L' + U)^+`. The pull of a single subtotal then grows only up to a
+   distance of 1.96 joint standard errors of the report and the updated table.
+   With `reports="gls"` the stated standard errors are taken literally. Exact
    subtotals are met exactly.
+
+   If the subtotals contradict the updated table more than all standard errors
+   allow, a note names the subtotal that is farthest from it. The limit is
+   `d'P d > 3.84 r` with `d = c - L y` and r independent subtotals. The note
+   cannot tell whether a subtotal or a total is wrong, whether standard errors
+   are too small, or whether the cells have really changed.
 
 ## Standard errors and intervals
 
@@ -448,17 +472,48 @@ known table is updated from the one before it by GRAS with its true totals and
 compared with the truth. The errors of the completed cells, of the totals and
 of the common growth are added; the subtotals then reduce the variance by the
 formulas of step 4. `lower` and `upper` are the estimate minus and plus 1.96
-standard errors for `level=0.95`. A cell at a limit has no standard error, and
-without earlier tables there are none at all.
+standard errors for `level=0.95`. The interval of a cell ends at zero or at a
+bound if it would cross it, because the sign of the cell is known. A cell at a
+limit has no standard error, and without earlier tables there are none at all.
+
+## Doubtful subtotals (version 2.1)
+
+If a subtotal is far from the updated table, one of the two figures is probably
+wrong, and one report alone does not show which one. The standard errors of
+step 4 do not cover this doubt. With `doubt` three explanations are weighed for
+every sum: both figures are as good as their standard errors say; a report is
+wrong; the updated table is wrong there, because the cells have really changed.
+A wrong figure has one more error with the variance `99 (v + u^2)`, where v is
+the variance of the updated sum and `u^2` the harmonic mean of the variances of
+its reports. The prior probability is 0.02 for a wrong report and 0.02 for a
+wrong sum of the table, as in a model of Taplin and Raftery (1994). All
+subtotals are judged together, so that two reports of one sum can support each
+other.
+
+The table does not change. The new variance is the variance of the average of
+all explanations plus the squared distance of this average from the table.
+`p_report` and `p_table` are the probabilities that the report or the sum of
+the table is wrong. If nothing is unusual, the standard errors change little.
+If a report is far away, they become much larger: this is a warning, and a
+person should look at the report. In a simulation with subtotals wrong by 50%,
+the 95% intervals of these sums contained the true sum in 83% of the cases (46%
+without `doubt`); if the cells had really changed by 50%, in 82% (39%); if
+nothing was unusual, in 96% (94%).
 
 ## Which setting to use
 
 - *Standard errors of the totals are known, at least roughly:* give `se_row`
   and `se_col` (one number for all rows or columns is enough) and, if possible,
   `history`.
-- *Some subtotals are doubtful:* keep `reports="huber"`. The final `weight`
-  shows which subtotals do not fit. If all of them and their standard errors
-  can be trusted, `"gls"` takes them literally.
+- *Only past revisions of a figure are known:* the 90% quantile of the absolute
+  revisions divided by 1.645 is a usable standard error. A revision is the
+  distance between two editions and not from the truth, so this is a lower
+  limit, and with few revisions it is uncertain.
+- *Some subtotals are doubtful:* keep `reports="huber"`. The final `weight` and
+  the notes show which subtotals do not fit; `doubt` also corrects the standard
+  errors. `"bounded"` is a choice for precise subtotals if wrong reports are
+  more likely than real changes of the cells. If all subtotals and their
+  standard errors can be trusted, `"gls"` takes them literally.
 - *The totals disagree and no standard errors are known:* `conflict="rescale"`
   is a convention, not an estimate. If one set of totals is better than the
   other, rough standard errors say so.
@@ -481,14 +536,28 @@ without earlier tables there are none at all.
   are optimal only for this linearized model with known variances.
 - **Gross errors.** `reports="gls"` is sensitive to a wrong subtotal.
   `reports="huber"` is less sensitive but not immune, and its standard errors
-  are approximate, because the final weights are treated as known. Both
-  settings concern the subtotals only: a wrong total is noticed only if the two
-  grand totals disagree.
+  are approximate, because the final weights are treated as known.
+  `reports="bounded"` limits the harm of a precise wrong subtotal further, but
+  a right one that shows a real change of the cells loses weight in the same
+  way, and it does not help where two subtotals contradict each other. A
+  subtotal with the standard error 0 has no limit. These settings concern the
+  subtotals only: a wrong total is noticed only if the two grand totals
+  disagree or if the subtotals contradict the updated table.
+- **Doubt.** `doubt` does not make the table more exact. It does not see a
+  wrong subtotal near the updated table, it believes two subtotals with the
+  same mistake, and its probabilities are rough.
 - **Cells at a limit** have no standard error and no interval.
 - **Earlier tables** must be complete, have the same rows and columns and be
   equally spaced in time. If none of the earlier updates has an error, *a* =
   *b* = 0, and the standard errors contain only the errors of the totals and
   subtotals.
+- **Length of the update.** The standard errors are meant for a new table that
+  is about as far from the older one as the earlier tables are from each other.
+  In a test with yearly tables the 95% intervals of the cells held in 91% of
+  the cases for a new table three years away and in 86% for five years. Earlier
+  tables as far apart as the new one did not help: the intervals held in 97 to
+  98% of the cases, but they were two to three times as wide, and the table did
+  not become more exact.
 - **Signs and zeros** are those of the older table and do not change.
 - **Small units.** The tolerance of GRAS is relative to at least 1. Tables
   whose cells are far below 1 need larger units or a smaller `gras_tolerance`.
@@ -540,11 +609,12 @@ function igras(; b_row, b_col, ival=nothing, bounds=nothing, ibounds=nothing,
                gras_iterations=1000, impute=true, a_row=nothing,
                a_col=nothing, se_row=nothing, se_col=nothing, b_sub=nothing,
                se_sub=nothing, sub=nothing, history=nothing, reports="huber",
-               conflict="error", level=0.95, kwargs...)
-    reports in ("huber", "gls") ||
-        _fail("reports must be \"huber\" or \"gls\"")
+               conflict="error", level=0.95, doubt=false, kwargs...)
+    reports in ("huber", "gls", "bounded") ||
+        _fail("reports must be \"huber\", \"gls\" or \"bounded\"")
     conflict in ("error", "rescale") ||
         _fail("conflict must be \"error\" or \"rescale\"")
+    doubt = _shares(doubt)
     impute isa Bool || _fail("impute must be true or false")
     # Without a new keyword the code of version 1.0 runs.
     if conflict == "rescale" ||
@@ -564,7 +634,7 @@ function igras(; b_row, b_col, ival=nothing, bounds=nothing, ibounds=nothing,
         n = _reconcile(b_row, b_col, ival, fit, bounds_of, solver, hooked,
                        impute, Bool(update), zero_diagonal, gras_tolerance,
                        gras_iterations, a_row, a_col, se_row, se_col, b_sub,
-                       se_sub, sub, history, reports, conflict, level)
+                       se_sub, sub, history, reports, conflict, level, doubt)
         stage = n.fit === nothing ? ntuple(_ -> nothing, 6) :
                 (n.fit.full, n.fit.model, n.fit.replaced, n.fit.sweeps,
                  n.fit.converged, n.fit.check)

@@ -1,4 +1,4 @@
-# iGRAS 2.0: older totals, uncertain new totals, subtotals, standard errors.
+# iGRAS 2: older totals, uncertain new totals, subtotals, standard errors.
 #
 # igras() comes here only if one of the new keywords is used. The four steps
 # are separate functions: _older, _totals, gras and _subtotals. All of them
@@ -18,7 +18,8 @@ What [`igras`](@ref) did to the totals and subtotals: the field
   value, its stated standard error `se_given`, the `estimate`, its
   `change` in stated standard errors (`NaN` if exact), its new standard
   error `se` and its interval `lower`, `upper`. `subtotals` also has the
-  final `weight` (1 = as stated).
+  final `weight` (1 = as stated) and, with `doubt`, the probabilities
+  `p_report` and `p_table` that the report or the sum of the table is wrong.
 - `g::Float64`: the common growth of the totals.
 - `tau::Vector{Float64}`: the standard deviations of the growth of the row
   and column totals.
@@ -29,11 +30,15 @@ What [`igras`](@ref) did to the totals and subtotals: the field
 - `updates::Int`: the number of earlier updates used for the variance law.
 - `held::Int`: the number of cells at a limit (no standard error there).
 - `rounds::Int`: the rounds of the weights of the subtotals.
-- `reports::String`: `"huber"` or `"gls"`.
+- `reports::String`: `"huber"`, `"gls"` or `"bounded"`.
 - `level::Float64`: the level of the intervals.
 - `route::String`: how the older table was completed: `"complete"`,
   `"history"` or `"tmpinvi"`.
-- `notes::Vector{String}`: every fallback and correction, in words.
+- `notes::Vector{String}`: every fallback and correction, and the subtotals
+  that do not fit, in words.
+- `doubt::Union{Nothing,Tuple{Float64,Float64}}`: the prior probabilities of
+  a wrong report and of a wrong sum of the table (`nothing` if the keyword
+  `doubt` is off).
 
 A number that needs earlier tables is `NaN` without them.
 """
@@ -54,6 +59,7 @@ struct Reconciliation
     level::Float64
     route::String
     notes::Vector{String}
+    doubt::Union{Nothing,Tuple{Float64,Float64}}
 end
 
 _show(v) = join((string(round(x; sigdigits=3)) for x in v), ", ")
@@ -74,6 +80,12 @@ function Base.show(io::IO, ::MIME"text/plain", r::Reconciliation)
                    _show(_most(r.subtotals.change)),
                    " stated standard errors, smallest weight ",
                    _show(minimum(r.subtotals.weight)))
+    r.doubt === nothing ||
+        print(io, "\nDoubt: prior shares ", _show(r.doubt),
+              "; largest probability of a wrong report ",
+              _show(_most(r.subtotals.p_report)),
+              ", of a wrong sum of the table ",
+              _show(_most(r.subtotals.p_table)))
     r.updates > 0 && print(io, "\nLearned from $(r.updates) earlier update",
                            r.updates > 1 ? "s" : "", ": tau ", _show(r.tau),
                            "; phi ", _show(r.phi), "; variance ", _show(r.a),
@@ -763,8 +775,10 @@ const _NO_TABLE =
 # and into its limits. lines: variances of the totals, errors: errors of the
 # table as independent ones. A limit that is missed by at most tol counts as
 # met; a cell that exact information determines may miss it by slack. Returns
-# also the gain K of the subtotals, their variances s1, the number of rounds
-# and what exact information determines (exact).
+# also the gain K of the subtotals, their variances s1, the number of rounds,
+# what exact information determines (exact), and the number of the subtotal that
+# fits least (worst; 0 if the table and the subtotals agree within their
+# errors).
 function _subtotals(y, lines, errors, L, b, s, lo, hi, reports, tol, slack)
     k, A = length(b), errors.into(permutedims(L))
     # Subtotals and cells without errors are determined by exact information:
@@ -773,15 +787,16 @@ function _subtotals(y, lines, errors, L, b, s, lo, hi, reports, tol, slack)
     change(e) = errors.out(e[1:errors.number, :]) .* errors.free
     gap, most = b .- L*y, max.(abs.(b), L*abs.(y))
     missed(x) = findfirst((s .== 0) .& (abs.(b .- L*x) .> 1e-6 .* most))
+    limit = fill(1.345, k)
     # Table for subtotals with the standard errors v. Those that are far pull
-    # it up (far 1) or down (-1) with the constant force 1.345/s instead. The
+    # it up (far 1) or down (-1) with the constant force limit/s instead. The
     # limits follow by the dual active-set method of Goldfarb and Idnani
     # (1983): the cell that misses its limit most is pulled there; a cell at a
     # limit that loses its force on the way is let go.
     function solution(v, far)
         near = findall(use .& (far .== 0))
         pulls = findall(use .& (far .!= 0))
-        f, n = far[pulls] .* 1.345 ./ s[pulls], length(near)
+        f, n = far[pulls] .* limit[pulls] ./ s[pulls], length(near)
         held, side, nu = Int[], Float64[], Float64[]
         cells = zeros(size(A, 1), 0)
         settled(cells) = _settle([A[:, near] cells], v[near], errors)
@@ -809,9 +824,9 @@ function _subtotals(y, lines, errors, L, b, s, lo, hi, reports, tol, slack)
         # On the way table, forces and W are changed step by step (sure
         # false). Nothing is concluded from them before they are calculated
         # anew.
-        sure, limit, steps = true, copy(tol), 20*length(y) + 100
+        sure, small, steps = true, copy(tol), 20*length(y) + 100
         while true
-            over = max.(lo .- x, x .- hi) .- limit
+            over = max.(lo .- x, x .- hi) .- small
             over[held] .= -Inf
             p = argmax(over)
             stuck = false
@@ -853,7 +868,7 @@ function _subtotals(y, lines, errors, L, b, s, lo, hi, reports, tol, slack)
                 # Exact information determines this cell: it can only miss its
                 # limit by rounding.
                 judge && over[p] > slack[p] && _fail(_NO_TABLE)
-                limit[p] = Inf
+                small[p] = Inf
             else
                 break
             end
@@ -868,13 +883,29 @@ function _subtotals(y, lines, errors, L, b, s, lo, hi, reports, tol, slack)
     end
     far, rounds = zeros(k), 1
     now = solution(s, far)
-    if reports == "huber" && any(>(0), s)
-        # A subtotal further than 1.345 standard errors from the table is far.
+    # Y Y' is the inverse of the covariance matrix of the gaps. Do the subtotals
+    # fit the table? The squares of their m independent combinations have the
+    # sum Q, with the mean m. fit: gap of a subtotal, given all others, in
+    # standard errors.
+    on, Y, alone = now.near, now.W.Y, (s .> 0) .& .!use
+    root, part = sqrt.(vec(sum(abs2, Y; dims=2))), Y'*gap[on]
+    fit = ifelse.(alone, gap ./ s, 0.0)
+    Q, m = sum(abs2, part) + sum(abs2, fit), size(Y, 2) + count(alone)
+    fit[on] = ifelse.(root .> 0, (Y*part) ./ root, 0.0)
+    worst = Q > 3.84*m ? _first(abs.(fit), 1e-9*maximum(abs, fit)) : 0
+    if reports == "bounded"
+        # The pull of a subtotal is at most that of a gap of 1.96 standard
+        # errors.
+        limit[on] = min.(1.345, 1.96 .* s[on] .* root)
+        limit[s .== 0] .= 1.345
+    end
+    if reports != "gls" && any(>(0), s)
+        # A subtotal further than limit standard errors from the table is far.
         # The right ones are found by exchange: all wrong ones at once as long
         # as their number falls (with three more tries), otherwise only the
         # last one, which always ends. At the edge a subtotal counts as far
         # first.
-        edge = 1.345 .* s
+        edge = limit .* s
         enter = edge .* (1 - 1e-9)
         fewest, tries = typemax(Int), 0
         while true
@@ -900,13 +931,13 @@ function _subtotals(y, lines, errors, L, b, s, lo, hi, reports, tol, slack)
         end
         # Their variances give the same table and the standard errors.
         any(!iszero, far) &&
-            (now = solution(sqrt.(max.(s.^2, s .* abs.(now.r) ./ 1.345)),
+            (now = solution(sqrt.(max.(s.^2, s .* abs.(now.r) ./ limit)),
                             zeros(k)))
     end
     K = zeros(length(y), k)
     isempty(now.near) || (K[:, now.near] = change(now.W.Q)*now.W.Y')
     exact = (cell=.!errors.free, line=lines .== 0, group=.!use)
-    (; now.x, K, now.s1, rounds, exact)
+    (; now.x, K, now.s1, rounds, exact, worst)
 end
 
 # Limits of the free cells: signs are kept (at least 1e-4 of the size of a
@@ -923,11 +954,10 @@ end
 
 # ---- Standard errors ------------------------------------------------------
 
-# Standard errors of cells, totals and subtotals after step 4. K: gain of the
-# subtotals, s1: their variances in the last round. exact: what exact
-# information determines, it has no error.
-function _standard_errors(parts, L, K, s1, B, exact)
-    sources = _sources(parts, L)
+# Standard errors of cells, totals and subtotals after step 4. sources: result
+# of _sources(), K: gain of the subtotals, s1: their variances in the last
+# round. exact: what exact information determines, it has no error.
+function _standard_errors(sources, L, K, s1, B, exact)
     function one(name, f)
         k = f(K)
         v = k.^2*s1
@@ -949,6 +979,98 @@ end
 function _interval(x, se, level)
     z = sqrt(2)*erfinv(level)
     x .- z .* se, x .+ z .* se
+end
+
+# ---- Doubtful subtotals ---------------------------------------------------
+
+# Which figure is wrong where a subtotal and the table disagree? The subtotals
+# b (standard errors s, cells L) and the balanced table y with its errors (as
+# independent ones). share: prior probabilities, sources: result of _sources(),
+# step4: step 4 for other subtotals. Returns the probabilities that a report or
+# the value of the table is wrong, the mean x of all patterns (see doubt.jl)
+# within the limits of the cells, and what _doubt_errors() needs.
+function _doubt(y, errors, L, b, s, share, sources, step4)
+    k, A, b = length(b), errors.into(permutedims(L)), copy(b)
+    use = vec(any(!iszero, errors.of(A); dims=1))
+    gap = b .- L*y
+    change(e) = errors.out(e[1:errors.number, :]) .* errors.free
+    sure, open = findall(use .& (s .== 0)), findall(use .& (s .> 0))
+    # What the exact subtotals leave: gaps d of the others, errors E and
+    # variances g of their sums
+    W = _settle(A[:, sure], s[sure], errors)
+    E = _pulled(W, A[:, open]).e[1:errors.number, :]
+    x = y .+ vec(change(W.Q*(W.Y'*gap[sure])))
+    d, g = (b .- L*x)[open], vec(sum(abs2, E; dims=1))
+    # Smaller standard errors of the reports would only cost digits.
+    f = copy(s)
+    f[open] = max.(s[open], 1e-4 .* sqrt.(g), 1e-4 .* abs.(d) .* (g .> 0))
+    both = [sure; open]
+    W = _settle(A[:, both], f[both], errors)
+    Y = zeros(k, size(W.Y, 2))
+    Y[both, :] = W.Y
+    h = Y'*gap
+    report, table, shift = zeros(k), zeros(k), zeros(k)
+    # A sum that exact information determines: only its reports can be wrong.
+    known = (s .> 0) .& .!use
+    known[open[g .== 0]] .= true
+    z = ifelse.(use, (Y*h) .* s, gap ./ s)[known]
+    share[1] > 0 &&
+        (report[known] = _logistic.(_logit(share[1]) .- log(10) .+
+                                    0.495 .* z.^2))
+    on, v, none = open[g .> 0], copy(s), zeros(0, 0)
+    R, row, coef = zeros(0, k), Int[], Float64[]
+    q = (O=none, A=[none for _ in 0:length(sources)])
+    if !isempty(on)
+        E = E[:, g .> 0]
+        D = _doubt_model(E'*E, f[on], Y[on, :], h, share)
+        R = D.X'*Y'
+        H = Matrix{Float64}[R*p.G*R' for p in sources]
+        q = _average(D, push!(H, (R .* (s.^2)')*R' + I))
+        D.reports > 0 && (report[on] = q.p[1:length(on)])
+        D.tables > 0 && (table[on] = q.p[D.reports .+ D.sum])
+        row, coef = on[D.at], D.coef
+        for (i, e) in zip(row, coef .* q.a)
+            shift[i] += e
+        end
+        v[on] = 1 ./ sqrt.((1 .- report[on]) ./ f[on].^2 .+
+                           report[on] ./ (f[on].^2 .+ D.more.^2))
+    end
+    # Reports and standard errors that lead to the mean of all patterns, if no
+    # cell misses its limit
+    e = h .+ Y'*shift
+    x = y .+ vec(change(W.Q*e))
+    b[on] = (L*x .+ v.^2 .* (Y*e))[on]
+    (; report, table, x=step4(b, v, "gls").x, K=change(W.Q)*Y', R, row, coef,
+     q.O, q.A)
+end
+
+# Standard errors with doubt: variance of the mean of all patterns (sources of
+# the errors, errors of the subtotals and of wrong figures, differences between
+# the patterns) and the square of its distance from the final table x. q:
+# result of _doubt(); the other arguments as in _standard_errors().
+function _doubt_errors(sources, L, q, s, x, w, B, exact)
+    rows(a) = vec(sum(a; dims=2))
+    function one(name, f)
+        k = f(q.K)
+        t = k[:, q.row] .* q.coef'
+        u = t*q.O
+        mean = k .+ u*q.R
+        # Variance that errors of the gaps with the covariance matrix N bring
+        function brought(N, A)
+            a = k*N
+            rows(a .* k) .+ 2 .* rows((a*q.R') .* u) .+ rows((t*A) .* t)
+        end
+        v = max.(brought(diagm(s.^2), q.A[end]), 0)
+        for (p, A) in zip(sources, q.A)
+            v = v .+ _clean(getfield(p, name) .+ brought(p.G, A) .-
+                            2 .* rows(mean .* f(p.V)), p.size(f))
+        end
+        d = f(q.x .- x)
+        v = v .+ ifelse.(abs.(d) .> 1e-12 .* f(w), d.^2, 0.0)
+        ifelse.(getfield(exact, name), 0.0, sqrt.(v))
+    end
+    (cell=one(:cell, identity), line=one(:line, a -> _of(B, a)),
+     group=one(:group, a -> L*a))
 end
 
 # ---- Inputs, order of the steps and result --------------------------------
@@ -1101,8 +1223,8 @@ function _lines(given, s, estimate, se, level)
 end
 
 # Steps 2 to 4 and the standard errors. old: result of _older().
-function _newer(old, b, s, b_sub, s_sub, L, reports, conflict, level, update,
-                tol, it, B)
+function _newer(old, b, s, b_sub, s_sub, L, reports, conflict, level, doubt,
+                update, tol, it, B)
     nr, k, learned = B.nr, length(b_sub), old.learned
     lo, hi = vec.(old.limits)
     fixed = lo .== hi
@@ -1141,8 +1263,10 @@ function _newer(old, b, s, b_sub, s_sub, L, reports, conflict, level, update,
     cov = fine || law !== nothing ? _covariance(w, total, B) : nothing
     K, s1, rounds = zeros(length(y), k), s_sub.^2, 0
     exact = (cell=false, line=false, group=false)
+    doubts, wrong, sources = String[], nothing, []
     if fine
-        if isnan(phi)
+        judged = !isnan(phi)
+        if !judged
             (any(>(0), s_sub) ||
              any(>(0), s) && (k > 0 || any(off .> 1e4 .* small))) &&
                 _fail("subtotals with standard errors, and subtotals or " *
@@ -1157,11 +1281,19 @@ function _newer(old, b, s, b_sub, s_sub, L, reports, conflict, level, update,
         # far as GRAS may miss the exact total of its line.
         slack = ifelse.(s .> 0, Inf, 10*max(tol, 1e-10) .*
                                      max.(1, abs.(target), most))
-        now = _subtotals(
-            y, cov.totals.line .+ cov.update(phi .* w).line,
-            cov.errors(phi .* w), L, b_sub .- L*offset, s_sub, lo, hi,
-            reports, small, min.(1e4 .* small, both(slack)))
+        errors, given = cov.errors(phi .* w), b_sub .- L*offset
+        own = cov.totals.line .+ cov.update(phi .* w).line
+        step4 = (b, s, reports) ->
+            _subtotals(y, own, errors, L, b, s, lo, hi, reports, small,
+                       min.(1e4 .* small, both(slack)))
+        now = step4(given, s_sub, reports)
         x, K, s1, rounds, exact = now.x, now.K, now.s1, now.rounds, now.exact
+        judged && now.worst > 0 &&
+            push!(doubts, "subtotals and updated table disagree more than " *
+                          "the standard errors allow, most of all for " *
+                          "subtotal $(now.worst): a subtotal or a total may " *
+                          "be wrong, standard errors may be too small, or " *
+                          "the cells have really changed")
     end
     # Cells at a limit, also those that the older table or the update put
     # there.
@@ -1183,7 +1315,22 @@ function _newer(old, b, s, b_sub, s_sub, L, reports, conflict, level, update,
             o = one*learned.size .* u .+ two .* u.^2
             push!(parts, _imputation(w, cov.P, D, u, o, B))
         end
-        se = _standard_errors(parts, L, K, s1, B, exact)
+        sources = _sources(parts, L)
+    end
+    if maximum(doubt) > 0 && any(>(0), s_sub)
+        wrong = _doubt(y, errors, L, given, s_sub, doubt, sources, step4)
+        far = findall(wrong.report .+ wrong.table .> 0.5)
+        isempty(far) ||
+            push!(doubts, "doubtful subtotals (report or table wrong with a " *
+                          "probability above 50%): " * join(far, ", "))
+    elseif maximum(doubt) > 0
+        push!(doubts, "doubt: there is no subtotal with a standard error, " *
+                      "nothing was changed")
+    end
+    if law !== nothing
+        se = wrong === nothing ?
+             _standard_errors(sources, L, K, s1, B, exact) :
+             _doubt_errors(sources, L, wrong, s_sub, x, w, B, exact)
         se.cell[held] .= NaN
     end
     x = x .+ offset
@@ -1195,14 +1342,23 @@ function _newer(old, b, s, b_sub, s_sub, L, reports, conflict, level, update,
     sums, i, j = _of(B, x), 1:nr, nr+1:B.n
     weight = ifelse.(s_sub .> 0, s_sub.^2 ./ s1, 1.0)
     groups = (; _lines(b_sub, s_sub, L*x, se.group, level)..., weight)
+    maximum(doubt) > 0 &&
+        (groups = (; groups...,
+                   p_report=wrong === nothing ? zeros(k) : wrong.report,
+                   p_table=wrong === nothing ? zeros(k) : wrong.table))
     lower, upper = _interval(x, se.cell, level)
+    # The sign of a cell is known, and so are the bounds of the user.
+    lo, hi = vec.(old.limits)
+    lower = max.(lower, ifelse.(x .> 0, max.(lo, 0), lo))
+    upper = min.(upper, ifelse.(x .< 0, min.(hi, 0), hi))
     report = Reconciliation(
         _lines(b[i], s[i], sums[i], se.line[i], level),
         _lines(b[j], s[j], sums[j], se.line[j], level), groups, total.g,
         learned === nothing ? [NaN, NaN] : sqrt.(learned.tau2),
         learned === nothing ? NaN : learned.phi, a_law, b_law, total.factor,
         learned === nothing ? 0 : learned.updates, n, rounds,
-        reports, level, old.route, [notes; total.notes])
+        reports, level, old.route, [notes; total.notes; doubts],
+        maximum(doubt) > 0 ? doubt : nothing)
     (; fit=old.fit, gras=g, data, seed=old.Z, x=table(x), se=table(se.cell),
      lower=table(lower), upper=table(upper), reconcile=report)
 end
@@ -1210,7 +1366,7 @@ end
 function _reconcile(b_row, b_col, ival, seed_fit, bounds_of, solver, hooked,
                     impute, update, zero_diagonal, tol, it, a_row, a_col,
                     se_row, se_col, b_sub, se_sub, sub, history, reports,
-                    conflict, level)
+                    conflict, level, doubt)
     _controls([0.0], [0.0], tol, it)
     _real(level) && 0 < level < 1 ||
         _fail("level must be a number between 0 and 1")
@@ -1228,5 +1384,5 @@ function _reconcile(b_row, b_col, ival, seed_fit, bounds_of, solver, hooked,
     old = _older(ival, a_row, a_col, history, [r; c], seed_fit, bounds_of,
                  solver, hooked, impute, update, zero_diagonal, tol, it, B)
     _newer(old, [r; c], s, v, s_sub, L, reports, conflict, Float64(level),
-           update, tol, it, B)
+           doubt, update, tol, it, B)
 end
