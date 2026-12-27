@@ -8,7 +8,7 @@ igras(; b_row, b_col, ival = nothing, bounds = nothing, ibounds = nothing,
       a_col = nothing, se_row = nothing, se_col = nothing,
       b_sub = nothing, se_sub = nothing, sub = nothing,
       history = nothing, reports = "huber", conflict = "error",
-      level = 0.95, kwargs...) -> IGRASResult
+      level = 0.95, doubt = false, kwargs...) -> IGRASResult
 
 gras(seed, b_row, b_col; tolerance = 1e-10, iterations = 1000,
      bounds = nothing, zero_diagonal = false) -> GRASResult
@@ -48,7 +48,7 @@ Maximum number of GRAS sweeps.
 `impute` : *Bool*, default = `true` \
 If `false`, TMPinvi is not called and `ival` is balanced directly ([Pure GRAS](@ref pure-gras)).
 
-The following arguments are new in version 2.0 ([The Four Steps](@ref the-four-steps), [Which Setting to Use](@ref which-setting-to-use)).
+The following arguments are new in version 2.0, `doubt` and `"bounded"` in version 2.1 ([The Four Steps](@ref the-four-steps), [Doubtful Subtotals](@ref doubtful-subtotals), [Which Setting to Use](@ref which-setting-to-use)).
 
 `a_row`, `a_col` : *real vectors* or `nothing`, default = `nothing` \
 Row and column totals of the older table `ival`. Give them if `ival` has missing cells and `history` is given: without them the cells are filled in as in version 1.0 and the earlier tables are not used. A complete `ival` has its own totals.
@@ -68,14 +68,17 @@ The cells of each subtotal: one row per subtotal and one column per cell (row by
 `history` : *vector of real matrices* or `nothing`, default = `nothing` \
 Earlier complete tables with the same rows and columns, oldest first and equally spaced in time; the last one is one step before `ival`. The last three are used.
 
-`reports` : `"huber"` or `"gls"`, default = `"huber"` \
-Weights of the subtotals with standard errors. With `"huber"` a subtotal that is far from the rest of the information loses weight; with `"gls"` the stated standard errors are taken literally.
+`reports` : `"huber"`, `"gls"` or `"bounded"`, default = `"huber"` \
+Weights of the subtotals with standard errors. With `"huber"` a subtotal that is far from the rest of the information loses weight; with `"gls"` the stated standard errors are taken literally. `"bounded"` (version 2.1) also limits the pull of very precise subtotals.
 
 `conflict` : `"error"` or `"rescale"`, default = `"error"` \
 What to do if all totals are exact but their two sums differ: raise an error, or move both sums to their mean.
 
 `level` : *Real*, default = `0.95` \
 Level of the intervals, in (0, 1).
+
+`doubt` : *Bool*, *Real*, or a vector or tuple of one or two numbers, default = `false` \
+Switched on, the standard errors also cover the doubt whether a subtotal or the updated table is wrong where the two are far apart (version 2.1, [Doubtful Subtotals](@ref doubtful-subtotals)); the table does not change. true sets the prior probabilities of a wrong report and of a wrong sum of the table to 0.02 and 0.02. Two numbers from 0 to 0.5 replace them, one number replaces both; 0 means that this figure is never wrong.
 
 ## [gras Arguments](@id gras-arguments)
 
@@ -124,11 +127,11 @@ Standard errors and intervals of the cells; `NaN` for a cell at a limit and with
 `reconcile` : *[`Reconciliation`](@ref)* \
 What was done with the totals and subtotals, and what was learned from the earlier tables:
 
-- `rows`, `cols`, `subtotals` : *NamedTuple* of vectors with the reported value (`given`), its stated standard error (`se_given`), the `estimate`, its `change` in stated standard errors, its new standard error (`se`) and its interval (`lower`, `upper`); `subtotals` also has the final `weight` (1 = as stated).
+- `rows`, `cols`, `subtotals` : *NamedTuple* of vectors with the reported value (`given`), its stated standard error (`se_given`), the `estimate`, its `change` in stated standard errors, its new standard error (`se`) and its interval (`lower`, `upper`); `subtotals` also has the final `weight` (1 = as stated) and, with `doubt`, the probabilities `p_report` and `p_table` that the report or the sum of the table is wrong.
 - `g`, `tau`, `phi`, `a`, `b` : *Float64* (`tau`: a vector of two): common growth of the totals, standard deviations of the growth of row and column totals, size of the update errors (`NaN` if it is unknown), and the variance law ``a \lvert x \rvert + b \lvert x \rvert^2`` of a cell.
 - `factor` : *Float64*: the number by which the stated variances of the totals were multiplied (1 = not changed).
 - `updates`, `held`, `rounds` : *Int*: earlier updates used, cells at a limit, rounds of the weights.
-- `reports`, `level`, `route`, `notes`: the settings, the way the older table was completed (`"complete"`, `"history"` or `"tmpinvi"`), and a note for every fallback.
+- `reports`, `level`, `doubt`, `route`, `notes`: the settings (`doubt`: the two prior probabilities, or `nothing` if it is off), the way the older table was completed (`"complete"`, `"history"` or `"tmpinvi"`), and a note for every fallback and for subtotals that do not fit.
 
 *[`GRASResult`](@ref)* (from `gras`) with the fields
 

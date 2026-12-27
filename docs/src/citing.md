@@ -10,7 +10,7 @@ Bolotov, I. (2025). CLSP: Linear Algebra Foundations of a Modular Two-Step Conve
 
 and the version of the package you used (`pkgversion(ImputedGRAS)`):
 
-ImputedGRAS.jl, version 2.0.2: Imputation-Initialized Generalized RAS [Julia package]. [https://github.com/econcz/ImputedGRAS.jl](https://github.com/econcz/ImputedGRAS.jl)
+ImputedGRAS.jl, version 2.1.0: Imputation-Initialized Generalized RAS [Julia package]. [https://github.com/econcz/ImputedGRAS.jl](https://github.com/econcz/ImputedGRAS.jl)
 
 ```bibtex
 @article{temurshoev2013gras,
@@ -38,14 +38,14 @@ ImputedGRAS.jl, version 2.0.2: Imputation-Initialized Generalized RAS [Julia pac
 
 @manual{imputedgrasjl,
   title   = {{ImputedGRAS.jl}: Imputation-Initialized Generalized {RAS}},
-  note    = {Julia package version 2.0.2},
+  note    = {Julia package version 2.1.0},
   url     = {https://github.com/econcz/ImputedGRAS.jl}
 }
 ```
 
 ## [Acknowledgments](@id acknowledgments)
 
-The preparation of versions 1.0.0, 1.0.2, 2.0.0 and 2.0.2 — code, tests and documentation — was assisted by Claude (Anthropic), an AI assistant.
+The preparation of versions 1.0.0, 1.0.2, 2.0.0, 2.0.2 and 2.1.0 — code, tests and documentation — was assisted by Claude (Anthropic), an AI assistant.
 
 ## [Bibliography](@id bibliography)
 
@@ -69,6 +69,8 @@ Golan, A., Judge, G., & Robinson, S. (1994). Recovering information from incompl
 
 Goodman, L. A. (1979). Simple models for the analysis of association in cross-classifications having ordered categories. *Journal of the American Statistical Association*, *74*(367), 537–552. [https://doi.org/10.1080/01621459.1979.10481650](https://doi.org/10.1080/01621459.1979.10481650)
 
+Harrison, P. J., & Stevens, C. F. (1976). Bayesian forecasting. *Journal of the Royal Statistical Society. Series B (Methodological)*, *38*(3), 205–228. [https://doi.org/10.1111/j.2517-6161.1976.tb01586.x](https://doi.org/10.1111/j.2517-6161.1976.tb01586.x)
+
 Huang, W., Kobayashi, S., & Tanji, H. (2008). Updating an input–output matrix with sign-preservation: Some improved objective functions and their solutions. *Economic Systems Research*, *20*(1), 111–123. [https://doi.org/10.1080/09535310801892082](https://doi.org/10.1080/09535310801892082)
 
 Huber, P. J. (1964). Robust estimation of a location parameter. *The Annals of Mathematical Statistics*, *35*(1), 73–101. [https://doi.org/10.1214/aoms/1177703732](https://doi.org/10.1214/aoms/1177703732)
@@ -88,6 +90,8 @@ Robinson, S., Cattaneo, A., & El-Said, M. (2001). Updating and estimating a soci
 Stone, R. (1961). *Input–Output and National Accounts*. Organisation for European Economic Co-operation.
 
 Stone, R., Champernowne, D. G., & Meade, J. E. (1942). The precision of national income estimates. *The Review of Economic Studies*, *9*(2), 111–125. [https://doi.org/10.2307/2967664](https://doi.org/10.2307/2967664)
+
+Taplin, R. H., & Raftery, A. E. (1994). Analysis of agricultural field trials in the presence of outliers and fertility jumps. *Biometrics*, *50*(3), 764–781. [https://doi.org/10.2307/2532790](https://doi.org/10.2307/2532790)
 
 Temursho, U., Oosterhaven, J., & Cardenete, M. A. (2021). A multi-regional generalized RAS updating technique. *Spatial Economic Analysis*, *16*(3), 271–286. [https://doi.org/10.1080/17421772.2020.1825782](https://doi.org/10.1080/17421772.2020.1825782)
 
