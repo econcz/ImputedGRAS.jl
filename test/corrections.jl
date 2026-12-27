@@ -1,5 +1,5 @@
 # Corrections of version 2.0.2, and rules that cases.csv does not reach.
-# cases2.csv is shared by all ports: inputs and results of 69 calls made with
+# cases2.csv is shared by all ports: inputs and results of 88 calls made with
 # the R package, one value per line (k: earlier table, i: row, j: column).
 # The function near is that of reconcile.jl.
 
@@ -37,7 +37,7 @@ end
 
 @testset "more saved cases" begin
     more = more_cases()
-    @test length(more) == 69
+    @test length(more) == 88
     for (case, args, out) in more
         # The first stage warns if the lines of a table differ by many orders.
         f = Base.CoreLogging.with_logger(Base.CoreLogging.NullLogger()) do
@@ -214,6 +214,9 @@ end
                               conflict="rescale").x ./ k for k in (1, 1e-3))
         @test small ≈ large rtol=1e-12
     end
+    large, small = (igras(; b_row=k .* r, b_col=1.02k .* c, ival=k .* known,
+                          conflict="rescale").x ./ k for k in (1, 1e-3))
+    @test small ≈ large rtol=1e-6
     # The balancing step ends at 1e-10, after at most 1000 sweeps, if nothing
     # else is said.
     turned = (; a..., b_row=sums(x)[2], b_col=sums(x)[1])
@@ -238,4 +241,32 @@ end
     @test occursin("1 cell is at a limit", notes(; bounds=limits((1, NaN, 9))))
     @test occursin("2 cells are at a limit",
                    notes(; bounds=limits((1, NaN, 9), (11, NaN, 31))))
+end
+
+@testset "very precise information: rules that no saved case can hold" begin
+    # A cell that exact totals determine can miss its limit only by rounding.
+    # Then it is put there, and the total is missed by as much.
+    cell(low) = igras(; b_row=[1], b_col=[1], ival=ones(1, 1), se_row=0,
+                      bounds=[low NaN])
+    @test cell(1 + 5e-10).x[1] ≈ 1 + 5e-10 rtol=1e-13
+    @test_throws("no table meets the exact totals, exact subtotals and bounds",
+                 cell(1 + 5e-7))
+    # If no cell of the older table is known, the update before it tells the
+    # size of the errors; without one it is unknown.
+    two, before, last = [20, 20], [8.0 12; 12 8], fill(10.0, 2, 2)
+    blind = (; b_row=two, b_col=two, ival=fill(NaN, 2, 2), a_row=two,
+             a_col=two)
+    @test igras(; blind..., history=[before, last]).reconcile.phi ≈ 0.4
+    q = igras(; blind..., history=[before]).reconcile
+    @test isnan(q.phi) && any(contains("phi is unknown"), q.notes)
+    @test_throws("need a known older cell or one more earlier table",
+                 igras(; blind..., history=[before], b_sub=[12], se_sub=0.1,
+                       sub=[1 0 0 0]))
+    q = igras(; blind..., history=[before, before]).reconcile
+    @test any(contains("an earlier table predicts the next one without " *
+                       "error: phi was set to its lower limit"), q.notes)
+    # The interval of a level next to 1 is finite.
+    f = igras(; b_row=two, b_col=two, ival=last, history=[before],
+              level=1 - 2.0^-53)
+    @test (f.upper .- f.x) ./ f.se ≈ fill(8.292361075814, 2, 2) rtol=1e-9
 end

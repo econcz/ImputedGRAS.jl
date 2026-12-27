@@ -18,7 +18,7 @@ follows Temurshoev, Miller and Bouwmeester (2013).
 module ImputedGRAS
 
 import TMPinvi
-using LinearAlgebra: I, diag, diagm, dot, svd
+using LinearAlgebra: I, diag, diagm, dot, qr, svd
 using Logging: NullLogger, with_logger
 using SpecialFunctions: erfinv
 export igras, gras, IGRASResult, GRASResult, Reconciliation, IGRASError
@@ -103,7 +103,8 @@ exceptions raised inside the hooks propagate unchanged.
   the last earlier table; …`: a cell or a total changed its sign; supply
   the cell.
 - `subtotals with standard errors, … need at least one earlier table in
-  history: …`: without it the size of the update errors is unknown.
+  history: …` / `… need a known older cell or one more earlier table: …`:
+  without it the size of the update errors is unknown.
 - `no table meets the exact totals, exact subtotals and bounds` / `exact
   subtotal … contradicts …` / `bounds contradict the sign of a cell`: the
   exact information is contradictory.
@@ -485,8 +486,8 @@ without earlier tables there are none at all.
   grand totals disagree.
 - **Cells at a limit** have no standard error and no interval.
 - **Earlier tables** must be complete, have the same rows and columns and be
-  equally spaced in time. If the last one predicts the older table exactly, *a*
-  = *b* = 0, and the standard errors contain only the errors of the totals and
+  equally spaced in time. If none of the earlier updates has an error, *a* =
+  *b* = 0, and the standard errors contain only the errors of the totals and
   subtotals.
 - **Signs and zeros** are those of the older table and do not change.
 - **Small units.** The tolerance of GRAS is relative to at least 1. Tables

@@ -126,6 +126,14 @@ end
     @test near(g.x ./ 1000, f.x) && near(g.se ./ 1000, f.se)
 end
 
+# Step 4 alone, for the errors phi*w of the update.
+function step4(y, cov, phi, L, b, s; lo=fill(-Inf, 20), hi=fill(Inf, 20),
+               reports="gls")
+    om = phi .* abs.(y)
+    IG._subtotals(y, cov.totals.line .+ cov.update(om).line, cov.errors(om),
+                  L, b, s, lo, hi, reports, fill(1e-12, 20), fill(1e-6, 20))
+end
+
 @testset "information never increases a standard error" begin
     # Only if the standard errors use the variance law of the weights.
     rng, B = Xoshiro(4), IG._Sums(5, 4)
@@ -142,9 +150,7 @@ end
         L[:, 1] .= 1
         se = map(0:3) do m
             M = L[1:m, :]
-            now = IG._subtotals(y, parts, M, M*y .+ .1 .* randn(rng, m),
-                                fill(.1, m), fill(-Inf, 20), fill(Inf, 20),
-                                "gls")
+            now = step4(y, cov, .1, M, M*y .+ .1 .* randn(rng, m), fill(.1, m))
             IG._standard_errors(parts, M, now.K, now.s1, B, now.exact)
         end
         @test all(all(se[m+1].cell .<= se[m].cell .+ 1e-9) &&
@@ -167,8 +173,7 @@ end
         L = 1.0 .* (rand(rng, 8, 20) .< .4)
         b = L*z .* rand(rng, [.5, 1, 1.02, 1.6], 8)
         s = exp10.(-1 .- 2 .* rand(rng, 8)) .* (L*z)
-        f = IG._subtotals(z, parts, L, b, s, fill(-Inf, 20), fill(Inf, 20),
-                          "huber")
+        f = step4(z, cov, .1, L, b, s; reports="huber")
         r = (b .- L*f.x) ./ s
         pull = L'*(clamp.(r, -1.345, 1.345) ./ s)
         @test near(f.x, z .+ sum(p.times(pull) for p in parts), 1e-7)
@@ -178,22 +183,34 @@ end
 end
 
 @testset "limits give the nearest point" begin
-    rng, lo, hi, tol = Xoshiro(6), fill(-.3, 8), fill(.4, 8), fill(1e-12, 8)
-    for _ in 1:30
-        A = randn(rng, 8, 8)
-        V, x0 = A'A, randn(rng, 8)
-        x, held = IG._limited(x0, lo, hi, tol, p -> V[:, p], 1e-10 .* diag(V))
+    B, L, tau2, none = IG._Sums(5, 4), zeros(0, 20), [.01, .02], Float64[]
+    unit = 1.0 .* ((1:20) .== (1:20)')
+    local z
+    for k in 1:30
+        rng = Xoshiro(k)
+        z = randexp(rng, 20) .+ .1
+        total = IG._totals(z, IG._of(B, z), fill(.05, 9), tau2, .1, "error",
+                           1e-10, B)
+        cov = IG._covariance(z, total, B)
+        V = cov.update(.1 .* z).times(unit) .+ cov.totals.times(unit)
+        lo = z .- .1 .* randexp(rng, 20) .+ .05
+        hi = z .+ .1 .* randexp(rng, 20) .+ .05
+        x = step4(z, cov, .1, L, none, none; lo, hi).x
         @test all(lo .- 1e-9 .<= x .<= hi .+ 1e-9)
-        # x = x0 + V nu: nu > 0 at lower, < 0 at upper limits, 0 elsewhere
-        nu = V \ (x .- x0)
-        @test maximum(abs, nu[setdiff(1:8, held)]; init=0.0) <=
-              1e-6*max(maximum(abs, nu), 1)
-        @test all(nu[held] .* ifelse.(x[held] .< 0, 1, -1) .> 0)
+        # x = z + V nu: nu > 0 at lower, < 0 at upper limits, 0 elsewhere
+        nu = V \ (x .- z)
+        low, high = x .<= lo .+ 1e-9, x .>= hi .- 1e-9
+        @test any(low .| high)
+        @test maximum(abs, nu[.!low .& .!high]; init=0.0) <=
+              1e-6*maximum(abs, nu)
+        @test all(nu[low] .> 0) && all(nu[high] .< 0)
     end
-    V = [1.0 -1; -1 1]
-    @test_throws "no table meets" IG._limited(zeros(2), ones(2), fill(2.0, 2),
-                                              fill(1e-12, 2), p -> V[:, p],
-                                              fill(1e-10, 2))
+    # Two cells of a column with an exact total cannot both become larger.
+    total = IG._totals(z, IG._of(B, z), zeros(9), tau2, .1, "error", 1e-10, B)
+    lo = fill(-Inf, 20)
+    lo[1:5] = z[1:5] .+ [1, 1, -.1, -.1, -.1]
+    cov = IG._covariance(z, total, B)
+    @test_throws "no table meets" step4(z, cov, .1, L, none, none; lo)
 end
 
 @testset "wrong inputs of version 2.0" begin
