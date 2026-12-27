@@ -29,7 +29,7 @@ The arguments of version 2.0 add the following messages. All errors are of type 
 | Message | Cause and remedy |
 |:---|:---|
 | … must hold n finite numbers / … must be a vector, not a matrix / … must not be negative / … must be 0 or between 1e-100 and 1e+100 / … must be a (complete) finite numeric r x c matrix / sub must hold 0 and 1, … / subtotals need b_sub (values) and sub (cells) / b_row and b_col must not be empty / level must be a number between 0 and 1 / update must be true or false | An argument with a wrong size or invalid values. A standard error is 0 (exact) or a number between these limits, because its square is needed. |
-| subtotals with standard errors, and subtotals or bounds together with uncertain totals, need at least one earlier table in history: … | Without an earlier table the size of the update errors is unknown, so their weight against the other errors is, too. Give `history`, or state the subtotals (and totals) as exact. |
+| subtotals with standard errors, and subtotals or bounds together with uncertain totals, need at least one earlier table in history / a known older cell or one more earlier table: … | The size of the update errors is unknown, so their weight against the other errors is, too. It is learned from `history`; if no cell of the older table is known, this takes two earlier tables. Give them, or state the subtotals (and totals) as exact. |
 | exact subtotal m contradicts the totals or the other exact subtotals / no table meets the exact totals, exact subtotals and bounds | Give a standard error to the figures that may be wrong, or widen the bounds. |
 | grand totals of different sign cannot be rescaled / the grand totals of the older table and of the new totals must have the same sign | The growth of the totals must be a positive factor. Check the totals. |
 | the (exact) totals of a separate block of the table disagree | The zeros divide the table into blocks without common cells, and the totals of one block do not agree. Check them or give them standard errors. |
@@ -43,7 +43,8 @@ The arguments of version 2.0 add the following messages. All errors are of type 
 | the weights of the subtotals did not settle | More than 1,000 rounds. Use `reports = "gls"` and check the subtotals. |
 | Note: the grand totals differ by … standard errors of their difference: all stated standard errors of the totals were multiplied by … | The two sums differ by more than the stated errors allow. The stated errors are too small, or a total is wrong. |
 | Note: standard errors rest on n earlier updates instead of 3 / no earlier update can be judged: no standard errors / earlier table k could not be updated to the next one and was left out | Less history than the method can use. The standard errors are less certain or missing. |
-| Note: the last earlier table predicts the older table without error: phi was set to its lower limit | There are no update errors to learn from, for example because one table was computed from the other. |
+| Note: the last earlier table predicts the older table without error / an earlier table predicts the next one without error: phi was set to its lower limit | There are no update errors to learn from, for example because one table was computed from the other. |
+| Note: no known older cell and no earlier update tells the size of the update errors: phi is unknown | All cells of the older table are missing, and there is only one earlier table. Give a second one if you have it. |
 | Note: the missing cells were filled in by TMPinvi …: no standard errors / the earlier tables were not used: they need a_row and a_col | Give the totals of the older table (`a_row`, `a_col`) and `history`. |
 
 ## [Limitations](@id limitations)
@@ -62,6 +63,6 @@ With the arguments of version 2.0:
 - **Approximation.** The standard errors come from a linear approximation of GRAS and from at most three earlier updates. The estimates of steps 2 and 4 are optimal only for this linearized model with known variances.
 - **Gross errors.** `reports = "gls"` is sensitive to a wrong subtotal. `reports = "huber"` is less sensitive but not immune, and its standard errors are approximate, because the final weights are treated as known. Both settings concern the subtotals only: a wrong total is noticed only if the two grand totals disagree.
 - **Cells at a limit** have no standard error and no interval.
-- **Earlier tables** must be complete, have the same rows and columns and be equally spaced in time. If the last one predicts the older table exactly, ``a = b = 0``, and the standard errors contain only the errors of the totals and subtotals.
+- **Earlier tables** must be complete, have the same rows and columns and be equally spaced in time. If none of the earlier updates has an error, ``a = b = 0``, and the standard errors contain only the errors of the totals and subtotals.
 - **Signs and zeros** are those of the older table and do not change.
 - **Small units.** The tolerance of GRAS is relative to at least 1. Tables whose cells are far below 1 need larger units or a smaller `gras_tolerance`.

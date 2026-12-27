@@ -125,7 +125,7 @@ Standard errors and intervals of the cells; `NaN` for a cell at a limit and with
 What was done with the totals and subtotals, and what was learned from the earlier tables:
 
 - `rows`, `cols`, `subtotals` : *NamedTuple* of vectors with the reported value (`given`), its stated standard error (`se_given`), the `estimate`, its `change` in stated standard errors, its new standard error (`se`) and its interval (`lower`, `upper`); `subtotals` also has the final `weight` (1 = as stated).
-- `g`, `tau`, `phi`, `a`, `b` : *Float64* (`tau`: a vector of two): common growth of the totals, standard deviations of the growth of row and column totals, size of the update errors, and the variance law ``a \lvert x \rvert + b \lvert x \rvert^2`` of a cell.
+- `g`, `tau`, `phi`, `a`, `b` : *Float64* (`tau`: a vector of two): common growth of the totals, standard deviations of the growth of row and column totals, size of the update errors (`NaN` if it is unknown), and the variance law ``a \lvert x \rvert + b \lvert x \rvert^2`` of a cell.
 - `factor` : *Float64*: the number by which the stated variances of the totals were multiplied (1 = not changed).
 - `updates`, `held`, `rounds` : *Int*: earlier updates used, cells at a limit, rounds of the weights.
 - `reports`, `level`, `route`, `notes`: the settings, the way the older table was completed (`"complete"`, `"history"` or `"tmpinvi"`), and a note for every fallback.

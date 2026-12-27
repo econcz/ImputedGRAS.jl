@@ -18,12 +18,14 @@ using Pkg; Pkg.test("ImputedGRAS")
 
 ## [What's New in 2.0.2](@id whats-new-in-202)
 
-Version 2.0.2 corrects errors that further tests of version 2.0.0 have found. The method and the arguments are the same, and calls that version 2.0.0 solved correctly return the same results up to rounding. The errors concerned rare tables, most of them with very small numbers beside very large ones. There is no version 2.0.1.
+Version 2.0.2 corrects errors that further tests of version 2.0.0 have found. The method and the arguments are the same, and calls that version 2.0.0 solved correctly return the same results up to rounding. The errors concerned rare tables, most of them with very small numbers beside very large ones or with very precise figures beside uncertain ones. There is no version 2.0.1.
 
 - **Very small numbers beside very large ones.** Small known cells, small uncertain totals and small totals of earlier tables could be taken for rounding noise: they were set to zero, or the call stopped with an error. Now every number is judged by the size of its own cell, row or column. For known cells this also concerns calls written for version 1.0.
-- **Missing cells of the older table.** In rare cases the search for them stopped although there was a solution. A new algorithm finds it. Small rounding differences between the totals of the older table and separate groups of missing cells no longer stop the call.
+- **Very precise figures.** If subtotals or totals with very small standard errors depended on each other, or if a bound lay beside such a subtotal, the weights could be wrong, or the call stopped although there was a solution. Step 4 now keeps errors apart that differ by many orders of size.
+- **Bounds and exact totals.** If a bound contradicted exact totals by less than about one millionth of the cell, the cell was moved to the bound, and the total was missed without a message. Now the call stops, unless the difference is only rounding.
+- **Missing cells of the older table.** In rare cases the search for them stopped although there was a solution. A new algorithm finds it. Small rounding differences between the totals of the older table and separate groups of missing cells no longer stop the call. If no cell of the older table is known, the size of the update errors comes from the update before; version 2.0.0 took the last update as almost free of errors, so that uncertain subtotals had hardly any weight.
 - **Unknown totals.** If several totals have a very large standard error, their estimates no longer lose digits.
-- **Standard errors.** A cell that fills its row and its column almost alone no longer counts for the variance law: its update error is only rounding noise.
+- **Standard errors.** A cell that fills its row and its column almost alone no longer counts for the variance law: its update error is only rounding noise. If totals differ by many orders of size, small shares are no longer cut off. A `level` next to 1 no longer gives infinite intervals.
 - **Inputs.** A matrix in place of a vector of totals, empty totals and standard errors that cannot be squared give a clear message.
 - **Zeros and ones.** A table of `true` and `false` is now accepted with the new keywords, too.
 - **Documentation.** The new section "Rules in Detail" has all rules of the method, among them those that were missing: which totals count for their growth, how the variance law is fitted, and the smallest size of a cell.
