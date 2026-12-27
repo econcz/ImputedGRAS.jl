@@ -177,12 +177,13 @@ end
 # is y and not m, which can be larger by many orders. N: separate blocks of
 # missing cells, see _parts; in each of them the totals d of the rows and of
 # the columns agree. The gap of a line is compared with its size: a small line
-# must not be lost beside a large one. slack: what a line may miss because its
-# total or its known cells are rounded.
-function _nonnegative(q, u, sg, d, N, B, slack)
+# must not be lost beside a large one. whole: size of the lines with their
+# known cells; a line may miss 1e-6 of it, because its total or its known cells
+# are rounded.
+function _nonnegative(q, u, sg, d, N, B, whole)
     line = vec(any(!iszero, N; dims=2))
     size = max.(abs.(d), _of(B, q))
-    limit = max.(1e-8*maximum(size), slack)
+    limit = max.(1e-8*maximum(size), 1e-6 .* whole)
     # Takes the difference between the rows and the columns of each part (the
     # columns of M) out of v, most of it from the large lines.
     even(v, M) = v .- size .* (M*((M'*v) ./ (abs.(M)'*size)))
@@ -249,10 +250,13 @@ function _nonnegative(q, u, sg, d, N, B, slack)
         _fail("the missing cells cannot meet the totals a_row and a_col " *
               "with the signs of the last earlier table; supply a cell " *
               "that changed its sign")
-    # Rounding noise in cells that are zero: small beside the values that the
-    # cell has passed through and beside both of its lines.
-    lines = vec(min.(size[1:B.nr], size[B.nr+1:end]'))
-    ifelse.(best .> min.(1e-10 .* terms, 1e-12 .* lines), best, 0.0)
+    # Rounding noise in cells that are zero: small beside both of their lines
+    # (with the known cells) and beside the start value of the cell or the
+    # values that it has passed through.
+    whole = max.(whole, size)
+    lines = vec(min.(whole[1:B.nr], whole[B.nr+1:end]'))
+    none = min.(max.(1e-10 .* terms, 1e-6 .* q), 1e-12 .* lines)
+    ifelse.(best .> none, best, 0.0)
 end
 
 # Missing cells of the older table A with totals r and c. G is the last
@@ -304,8 +308,7 @@ function _complete(A, miss, G, r, c, B)
     end
     if any(miss)
         d = d .- abs.(d) .* (N*(gap ./ ifelse.(rest .> 0, rest, 1.0)))
-        z = _nonnegative(q, u, vec(sg), ifelse.(full, 0.0, d), N, B,
-                         1e-6 .* size)
+        z = _nonnegative(q, u, vec(sg), ifelse.(full, 0.0, d), N, B, size)
         A = A .+ sg .* reshape(z, Base.size(A))
     end
     A, reshape(u, Base.size(A)), miss

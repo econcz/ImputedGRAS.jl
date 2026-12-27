@@ -1,5 +1,5 @@
 # Corrections of version 2.0.2, and rules that cases.csv does not reach.
-# cases2.csv is shared by all ports: inputs and results of 67 calls made with
+# cases2.csv is shared by all ports: inputs and results of 69 calls made with
 # the R package, one value per line (k: earlier table, i: row, j: column).
 # The function near is that of reconcile.jl.
 
@@ -37,7 +37,7 @@ end
 
 @testset "more saved cases" begin
     more = more_cases()
-    @test length(more) == 67
+    @test length(more) == 69
     for (case, args, out) in more
         # The first stage warns if the lines of a table differ by many orders.
         f = Base.CoreLogging.with_logger(Base.CoreLogging.NullLogger()) do
