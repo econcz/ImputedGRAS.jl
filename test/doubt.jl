@@ -1,15 +1,16 @@
 # Version 2.1: doubt, reports="bounded", the message about subtotals that do not
 # fit, and intervals of the cells cut at the known sign.
-# cases3.csv is shared by all ports: inputs and results of 54 calls made with
+# cases3.csv is shared by all ports: inputs and results of 71 calls made with
 # the R package, one value per line (k: earlier table, i: row, j: column).
 # The functions saved_cases, near and step4 are those of reconcile.jl.
 
 const DOUBT = saved_cases("cases3.csv")
 
-# The numbers of the subtotals in the note with this text, 0 without such a note
+# The numbers of the subtotals in the note with this text, 0 without a note. A
+# note has to name a subtotal: there is no subtotal 0.
 function named(f, text)
     for note in filter(contains(text), f.reconcile.notes)
-        k = match(r"(?:for subtotal |above 50%\): )([0-9, ]+)", note)[1]
+        k = match(r"(?:for subtotal |above 50%\): )([1-9][0-9, ]*)", note)[1]
         return parse.(Int, split(k, ','))
     end
     [0]
@@ -32,7 +33,7 @@ function hand(value, se=4; options...)
 end
 
 @testset "saved cases of version 2.1" begin
-    @test length(DOUBT) == 54
+    @test length(DOUBT) == 71
     for (case, (args, out)) in DOUBT
         f = igras(; args...)
         for (name, v) in out
@@ -133,7 +134,7 @@ end
 
 @testset "wrong values of doubt and reports" begin
     a = DOUBT["usual"].args
-    for v in (NaN, "yes", "0.02", [true, false], -.1, .6, (.1, .1, .1), [],
+    for v in (NaN, "yes", "0.02", [true, false], -.1, .51, (.1, .1, .1), [],
               (a=.1,), (.1, nothing), Inf, 1im, missing, [.1 .1; .1 .1])
         @test_throws("doubt must be true, false, or one or two numbers from " *
                      "0 to 0.5", igras(; a..., doubt=v))
@@ -143,9 +144,19 @@ end
     @test_throws("more than 10 subtotals report the same sum",
                  hand(fill(410, 11); doubt=true))
     @test hand(fill(410, 10); doubt=true) isa IGRASResult
-    # Without a subtotal there is nothing to doubt.
-    @test any(contains("nothing was changed"),
-              igras(; DOUBT["no_subtotal"].args...).reconcile.notes)
+    # ... also beside the reports of other sums
+    k = [fill(1, 11); 2; 3]
+    @test_throws("more than 10 subtotals report the same sum",
+                 igras(; a..., sub=a.sub[k, :], b_sub=a.b_sub[k],
+                       se_sub=a.se_sub[k], doubt=true))
+    # The largest share that is allowed
+    @test hand(410; doubt=.5).reconcile.doubt == (.5, .5)
+    # Without an uncertain subtotal there is nothing to doubt.
+    for case in ("no_subtotal", "only_exact")
+        f = igras(; DOUBT[case].args..., doubt=(.05, 0)).reconcile
+        @test any(contains("nothing was changed"), f.notes)
+        @test f.doubt == (.05, 0)
+    end
 end
 
 @testset "bounded weights solve their problem" begin
