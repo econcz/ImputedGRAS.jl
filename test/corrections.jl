@@ -1,5 +1,5 @@
 # Corrections of version 2.0.2, and rules that cases.csv does not reach.
-# cases2.csv is shared by all ports: inputs and results of 88 calls made with
+# cases2.csv is shared by all ports: inputs and results of 97 calls made with
 # the R package, one value per line (k: earlier table, i: row, j: column).
 # The function near is that of reconcile.jl.
 
@@ -37,7 +37,7 @@ end
 
 @testset "more saved cases" begin
     more = more_cases()
-    @test length(more) == 88
+    @test length(more) == 97
     for (case, args, out) in more
         # The first stage warns if the lines of a table differ by many orders.
         f = Base.CoreLogging.with_logger(Base.CoreLogging.NullLogger()) do
@@ -72,6 +72,9 @@ end
                gras(permutedims(x), vec(x), [1.0]; tolerance=0.01))
     x = [1000.0 -999.5]
     @test_logs gras(x, [1.0], vec(x); tolerance=0.01)
+    # The warning names the line, here the first column.
+    @test_logs((:warn, r"column 1 misses its target"),
+               gras([1e-20 2e-20], [3e-20], [4e-21, 2.6e-20]))
     # Fixed cells do not count in the tolerance of their row and column.
     x = [1e6 3 4; -1e6 6 5; 5.5 7 8]
     r, c = [1e6 + 7.5, -1e6 + 11, 20.5], [6.0, 16, 17]
@@ -238,6 +241,31 @@ end
     @test occursin("rest on 1 earlier update instead of 3", notes())
     @test occursin("rest on 2 earlier updates instead of 3",
                    notes(; history=[1.02 .* x .* by, x .* by]))
+    # Three are enough, and a table of zeros has no errors to learn from.
+    q = igras(; a..., history=[x, 1.02 .* x .* by, x .* by]).reconcile
+    @test q.updates == 3 && !any(contains("instead of 3"), q.notes)
+    q = igras(; b_row=[0, 0], b_col=[0, 0], ival=zeros(2, 2),
+              history=[zeros(2, 2)]).reconcile
+    @test q.phi == 0
+    @test q.notes == ["no earlier update can be judged: no standard errors"]
+    # The first column is called column 1.
+    @test_throws("column 1 cannot reach the total -1",
+                 igras(; b_row=[3, 3], b_col=[-1, 7], ival=[1.0 2; 3 4],
+                       history=[[1.0 2; 3 4]]))
+    # Grand totals of zero have no sign to compare.
+    for (row, col, y) in (([1, -1], [2, -2], [3.0 -1; 1 2]),
+                          ([2, 3], [3, 2], [3.0 -1; 1 -3]))
+        @test_throws("the grand totals of the older table and of the new " *
+                     "totals must have the same sign",
+                     igras(; b_row=row, b_col=col, ival=y, se_row=0.1,
+                           se_col=0.1, history=[y]))
+    end
+    # Totals that differ by less than the tolerance of GRAS are not rescaled.
+    for gap in (5e-9, 2e-8)
+        q = igras(; b_row=[4, 96], b_col=[4, 96 + gap], ival=[NaN 3; 3 93],
+                  conflict="rescale").reconcile
+        @test any(contains("(rescaled to their mean)"), q.notes) == (gap > 1e-8)
+    end
     @test occursin("1 cell is at a limit", notes(; bounds=limits((1, NaN, 9))))
     @test occursin("2 cells are at a limit",
                    notes(; bounds=limits((1, NaN, 9), (11, NaN, 31))))
