@@ -924,9 +924,18 @@ function _subtotals(y, lines, errors, L, b, s, lo, hi, reports, tol, slack,
             steps == 0 && fail(_NO_TABLE, far)
             up, force = lo[p] > x[p] ? 1.0 : -1.0, 0.0
             cell = errors.into(reshape(1.0 .* (eachindex(y) .== p), :, 1))
-            local r, step
+            local step
+            r = _pulled(W, cell)
+            # If the held cells determine this one, use their limits directly.
+            # Two large pulls can otherwise exchange the same limits.
+            if sure && wide && n == 0 && !isempty(held) && all(iszero, r.e)
+                at = y[p] + dot(vec(r.share), ends() .- y[held])
+                if isfinite(at) && max(lo[p] - at, at - hi[p]) <= small[p]
+                    x[p] = at
+                    continue
+                end
+            end
             while true
-                r = _pulled(W, cell)
                 way = up .* vec(change(r.e))
                 loss = up .* side .* r.share[n+1:end, 1]
                 full = up*way[p] > 0 ?
@@ -939,6 +948,7 @@ function _subtotals(y, lines, errors, L, b, s, lo, hi, reports, tol, slack,
                 step == full && break
                 leave(argmin(back))
                 W, sure = settled(), false
+                r = _pulled(W, cell)
             end
             if step == Inf
                 if !sure

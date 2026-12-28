@@ -148,6 +148,14 @@ end
                        se_sub=0))
     @test_throws("level must be a number between 0 and 1",
                  igras(; a..., level=(Int64(2)^54-1)//Int64(2)^54))
+    # A zero row total fixes the other cell when one cell is at its bound.
+    mask = [1 0 1 1 0 1 0 0 0 0]
+    fit = igras(b_row=[0, 200, 200, 0, 0], b_col=[500, -100],
+                ival=[100 -100; 100 100; 100 100; 100 -100; 100 -100],
+                history=[[105 -95; 95 105; 105 95; 105 -95; 95 -105]],
+                se_row=[4, 0, 4, 0, 0], sub=[mask; mask; 1 .- mask],
+                b_sub=[412, 367, 65], se_sub=1e-12, reports="bounded")
+    @test fit.x ≈ [83.5 -83.5; 100 100; 116.5 83.5; 100 -100; 100 -100] rtol=1e-10
     # A redundant exact subtotal must not cost the small block its digits.
     for p in (39, 40, 41, 48, 200)
         u = 2.0^-p
