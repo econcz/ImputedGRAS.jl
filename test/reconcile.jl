@@ -131,9 +131,10 @@ end
 # Step 4 alone, for the errors phi*w of the update.
 function step4(y, cov, phi, L, b, s; lo=fill(-Inf, 20), hi=fill(Inf, 20),
                reports="gls")
-    om = phi .* abs.(y)
-    IG._subtotals(y, cov.totals.line .+ cov.update(om).line, cov.errors(om),
-                  L, b, s, lo, hi, reports, fill(1e-12, 20), fill(1e-6, 20))
+    om, miss = phi .* abs.(y), 1e-15 .* IG._of(IG._Sums(5, 4), abs.(y))
+    IG._subtotals(y, cov.totals.line .+ cov.update(om).line,
+                  cov.errors(om, miss), L, b, s, lo, hi, reports,
+                  fill(1e-12, 20), fill(1e-6, 20), abs.(b) .+ L*abs.(y))
 end
 
 @testset "information never increases a standard error" begin
@@ -225,6 +226,7 @@ end
             ("se_sub must not be negative", (se_sub=-1,)),
             ("one row per subtotal", (sub=a.sub[:, 2:end],)),
             ("level must be a number between 0 and 1", (level=95,)),
+            ("level must be a number between 0 and 1", (level=(.9, .95),)),
             ("history[1] must be a complete",
              (history=[a.history[1][2:end, :]],)),
             ("TMPinvi is not used here", (alpha=1,)),
@@ -240,6 +242,10 @@ end
         @test_throws message igras(; a..., new...)
         @test_throws IGRASError igras(; a..., new...)
     end
+    # Also in a call of version 1.0
+    @test_throws("level must be a number between 0 and 1",
+                 igras(; b_row=[1, 1], b_col=[1, 1], ival=ones(2, 2),
+                       impute=false, level=1.5))
 end
 
 @testset "older totals and determined cells" begin

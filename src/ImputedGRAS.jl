@@ -614,6 +614,9 @@ function igras(; b_row, b_col, ival=nothing, bounds=nothing, ibounds=nothing,
         _fail("reports must be \"huber\", \"gls\" or \"bounded\"")
     conflict in ("error", "rescale") ||
         _fail("conflict must be \"error\" or \"rescale\"")
+    level isa AbstractArray && length(level) == 1 && (level = only(level))
+    _real(level) && 0 < level < 1 && 0 < Float64(level) < 1 ||
+        _fail("level must be a number between 0 and 1")
     doubt = _shares(doubt)
     impute isa Bool || _fail("impute must be true or false")
     # Without a new keyword the code of version 1.0 runs.

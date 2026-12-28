@@ -130,6 +130,40 @@ end
         @test_throws("se_row must be 0 or between 1e-100 and 1e+100",
                      igras(; a..., se_row=s))
     end
+    # Also the distances of the subtotals in standard errors have to be numbers.
+    for b_sub in (-1e201, 1e201)
+        @test_throws("b_sub must be between -1e+200 and 1e+200",
+                     igras(; a..., sub=ones(1, length(x)), b_sub, se_sub=1))
+    end
+    # A very precise but wrong report cannot change an exact cell.
+    fit = igras(b_row=[200, 200], b_col=[200, 200], ival=fill(100.0, 2, 2),
+                history=[[106 94; 94 106]], sub=[1 0 0 0; 1 0 0 0],
+                b_sub=[1e160, 100], se_sub=[1e-100, 0], reports="gls")
+    @test fit.x[1, 1] ≈ 100
+    @test any(contains("most of all for subtotal 1:"), fit.reconcile.notes)
+    tiny = fill(1e-106, 2, 2)
+    @test_throws("no table meets the exact totals, exact subtotals and bounds",
+                 igras(b_row=fill(2e-106, 2), b_col=fill(2e-106, 2),
+                       ival=tiny, history=[tiny], sub=[1 0 0 0], b_sub=1e200,
+                       se_sub=0))
+    @test_throws("level must be a number between 0 and 1",
+                 igras(; a..., level=(Int64(2)^54-1)//Int64(2)^54))
+    # A redundant exact subtotal must not cost the small block its digits.
+    for p in (39, 40, 41, 48, 200)
+        u = 2.0^-p
+        blocks = kron([1 0; 0 u], ones(2, 2))
+        L = zeros(3, 16)
+        L[1:2, 1] .= 1
+        L[[1, 3], 11] .= 1
+        b = 1.125 .* [1 + u, 1, u]
+        for ix in ([1, 2, 3], [3, 1, 2], [1, 2, 3, 3])
+            fit = igras(b_row=sums(blocks)[1], b_col=sums(blocks)[2],
+                        ival=blocks, history=[blocks], sub=L[ix, :],
+                        b_sub=b[ix], se_sub=0, level=fill(.9, 1, 1))
+            @test fit.x[1, 1] ≈ 1.125
+            @test fit.x[3, 3]/u ≈ 1.125
+        end
+    end
     # With update the known cells of data stay as they are in ival.
     known = copy(x)
     known[2, 3] = NaN
