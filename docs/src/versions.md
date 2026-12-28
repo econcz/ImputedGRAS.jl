@@ -18,12 +18,14 @@ using Pkg; Pkg.test("ImputedGRAS")
 
 ## [What's New in 2.1.0](@id whats-new-in-210)
 
-Version 2.1.0 adds two options for subtotals that may be wrong. The default settings are the same: calls without the new options return the same tables and the same standard errors as version 2.0.2. Only some intervals are shorter, because they now end at zero or at a bound.
+Version 2.1.0 adds two options for subtotals that may be wrong. The default settings are the same: calls without the new options return the same tables and the same standard errors as version 2.0.2. Only some intervals are shorter, because they now end at zero or at a bound, and an error with very precise subtotals that contradict each other is corrected.
 
 - **Doubtful subtotals** (`doubt`). If a subtotal and the updated table are far apart, one of the two is probably wrong. With this option the standard errors also cover the doubt which one it is, and every subtotal gets two probabilities: that the report is wrong and that the table is wrong there. The table does not change. The option is off by default.
 - **`reports = "bounded"`.** This third setting for the weights of the subtotals limits the pull of a subtotal that is more precise than the updated table more strictly than `reports = "huber"`.
-- **A new note.** If the subtotals contradict the updated table more than all standard errors allow, a note names the subtotal that is farthest from it.
+- **A new note.** If the subtotals contradict the updated table more than all standard errors allow, a note names the subtotal with the largest distance in standard errors, given all others.
 - **Intervals.** The interval of a cell no longer crosses zero or a bound, because the sign of the cell is known. The standard errors are the same.
+- **Very precise subtotals.** If subtotals with very small standard errors contradict each other, their large forces hold each other. The rounding of these numbers moved the table, or the call stopped because the weights did not settle. Both are corrected.
+- **Units and exact sums.** With `reports = "huber"` a subtotal in a wrong unit could give a misleading message about the exact totals. The call now names the subtotal if its distance or standard error is too large for the calculation. The absolute value of a subtotal cannot exceed 1e+200. Exact subtotals of very different sizes keep their values and have zero standard errors.
 - **Documentation.** The new section "Doubtful Subtotals", how to get standard errors from past revisions, and what the standard errors mean if the new table is several years away.
 
 ## [What's New in 2.0.2](@id whats-new-in-202)
