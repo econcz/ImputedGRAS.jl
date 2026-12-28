@@ -6,7 +6,7 @@ The second stage can be used on its own ("pure GRAS"): a complete table, e.g. la
 
 Version 2.0 also works with uncertain data. The new totals may have standard errors and may disagree, sums of some cells (*subtotals*) may be known, and tables of earlier years show how much such tables change. iGRAS reconciles this information, updates the table and, if earlier tables are given, returns a standard error and an interval for every cell, total and subtotal ([Uncertain Totals, Subtotals and Standard Errors](@ref uncertain-totals-subtotals-and-standard-errors)). Version 2.1 adds the option `doubt` for subtotals that may be wrong. Calls written for version 1.0 return the same tables as before, up to rounding.
 
-GRAS is described in Temurshoev, Miller and Bouwmeester (2013) and the first-stage estimator in Bolotov (2025), see [Bibliography](@ref bibliography). Version 2.1.0 of ImputedGRAS.jl implements the methodology of version 2.1.0 of the Python package [pyigras](https://github.com/econcz/pyigras); the [Julia-specific differences](@ref julia-specific-differences) are listed below. Changes between versions are listed in [CHANGELOG.md](https://github.com/econcz/ImputedGRAS.jl/blob/main/CHANGELOG.md).
+GRAS is described in Temurshoev, Miller and Bouwmeester (2013) and the first-stage estimator in Bolotov (2025), see [Bibliography](@ref bibliography). Version 2.2.0 of ImputedGRAS.jl implements the methodology of version 2.2.0 of the Python package [pyigras](https://github.com/econcz/pyigras); the [Julia-specific differences](@ref julia-specific-differences) are listed below. Changes between versions are listed in [CHANGELOG.md](https://github.com/econcz/ImputedGRAS.jl/blob/main/CHANGELOG.md).
 
 The same estimator is available in Python ([pyigras](https://github.com/econcz/pyigras)), R ([rigras](https://github.com/econcz/rigras)), MATLAB and GNU Octave ([migras](https://github.com/econcz/migras)) and Stata ([`igras`](https://github.com/econcz/stata-igras)). They follow the same methodology and return the same tables up to rounding, and their READMEs and help files contain similar examples with their output.
 
@@ -14,7 +14,7 @@ The same estimator is available in Python ([pyigras](https://github.com/econcz/p
 
 ```julia
 using Pkg
-Pkg.add("ImputedGRAS")
+Pkg.add(url="https://github.com/econcz/ImputedGRAS.jl.git", rev="v2.2.0")
 ```
 
 The package requires Julia ≥ 1.10 and depends on [TMPinvi.jl](https://github.com/econcz/TMPinvi.jl), which brings TMPinv.jl and CLSPModels.jl. `Pkg.add` installs all of them from the General registry. The GRAS stage (`gras`) uses Base Julia only.

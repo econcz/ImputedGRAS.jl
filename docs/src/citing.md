@@ -10,7 +10,7 @@ Bolotov, I. (2025). CLSP: Linear Algebra Foundations of a Modular Two-Step Conve
 
 and the version of the package you used (`pkgversion(ImputedGRAS)`):
 
-ImputedGRAS.jl, version 2.1.0: Imputation-Initialized Generalized RAS [Julia package]. [https://github.com/econcz/ImputedGRAS.jl](https://github.com/econcz/ImputedGRAS.jl)
+ImputedGRAS.jl, version 2.2.0: Imputation-Initialized Generalized RAS [Julia package]. [https://github.com/econcz/ImputedGRAS.jl](https://github.com/econcz/ImputedGRAS.jl)
 
 ```bibtex
 @article{temurshoev2013gras,
@@ -38,7 +38,7 @@ ImputedGRAS.jl, version 2.1.0: Imputation-Initialized Generalized RAS [Julia pac
 
 @manual{imputedgrasjl,
   title   = {{ImputedGRAS.jl}: Imputation-Initialized Generalized {RAS}},
-  note    = {Julia package version 2.1.0},
+  note    = {Julia package version 2.2.0},
   url     = {https://github.com/econcz/ImputedGRAS.jl}
 }
 ```

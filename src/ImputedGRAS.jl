@@ -11,7 +11,7 @@ the zeros and the fixed cells of the seed.
 [`gras`](@ref) balance a complete table without the first stage (pure
 GRAS). Since version 2.0 `igras` can also use totals of the older table,
 uncertain new totals, subtotals and earlier tables, and then returns
-standard errors. Version 2.1.0 implements the methodology of version 2.1.0
+standard errors. Version 2.2.0 implements the methodology of version 2.2.0
 of the R package rigras and the Python package pyigras; the GRAS step
 follows Temurshoev, Miller and Bouwmeester (2013).
 """
@@ -709,5 +709,9 @@ function igras(; b_row, b_col, ival=nothing, bounds=nothing, ibounds=nothing,
     IGRASResult(seed, g.x, data, fit, g, fit.full, fit.model, fit.replaced,
                 fit.sweeps, fit.converged, fit.check)
 end
+
+include("bayes/BayesianIGRAS.jl")
+using .BayesianIGRAS: igras_bayes, igras_reduced
+export igras_bayes, igras_reduced
 
 end # module ImputedGRAS

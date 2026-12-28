@@ -5,6 +5,6 @@ CurrentModule = ImputedGRAS
 ```
 
 ```@autodocs
-Modules = [ImputedGRAS]
+Modules = [ImputedGRAS, ImputedGRAS.BayesianIGRAS]
 Order = [:module, :type, :function]
 ```
