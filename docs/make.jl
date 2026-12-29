@@ -17,6 +17,7 @@ makedocs(;
         "How iGRAS Works" => "method.md",
         "Uncertain Totals, Subtotals and Standard Errors" => "uncertain.md",
         "Bayes" => "bayes.md",
+        "Dynamic" => "dynamic.md",
         "Examples" => "examples.md",
         "User Reference" => "reference.md",
         "Troubleshooting and Limitations" => "troubleshooting.md",

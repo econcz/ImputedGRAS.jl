@@ -1,10 +1,10 @@
 # Version 2.1: doubt, reports="bounded", the message about subtotals that do not
 # fit, and intervals of the cells cut at the known sign.
-# cases3.csv is shared by all ports: inputs and results of 108 calls made with
+# doubt.csv contains the inputs and results of 108 calls made with
 # the R package, one value per line (k: earlier table, i: row, j: column).
 # The functions saved_cases, near and step4 are those of reconcile.jl.
 
-const DOUBT = saved_cases("cases3.csv")
+const DOUBT = saved_cases("doubt.csv")
 
 # The numbers of the subtotals in the note with this text, 0 without a note. A
 # note has to name a subtotal: there is no subtotal 0.

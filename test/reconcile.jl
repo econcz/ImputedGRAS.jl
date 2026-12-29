@@ -1,5 +1,5 @@
 # Version 2.0: older totals, uncertain totals, subtotals, standard errors.
-# cases.csv is shared by all ports: inputs and results of 28 calls made with
+# reconciliation.csv contains the inputs and results of 28 calls made with
 # the R package, one value per line (k: earlier table, i: row, j: column).
 using LinearAlgebra, Random
 
@@ -46,7 +46,7 @@ function saved_cases(file)
     end
     saved
 end
-const SAVED = saved_cases("cases.csv")
+const SAVED = saved_cases("reconciliation.csv")
 
 function near(a, b, tol=1e-9, size=1e-3)
     a, b = vec(collect(a)), vec(collect(b))

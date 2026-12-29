@@ -389,6 +389,12 @@ Invalid inputs, infeasible signs or empty support, nonfinite arithmetic,
 final bound violations and exhaustion of `iterations` throw
 [`IGRASError`](@ref).
 
+In the Monte Carlo study of 10,240 tables, iGRAS 1.0 (CLSP-PI + pure GRAS) had
+a mean weighted absolute percentage error (WAPE) of 32.59% with small reporting
+errors and 34.80% with large ones, when the stated standard errors were
+correct. These figures include imputation. The study did not test GRAS alone.
+See the comparison of iGRAS 1.0 to 2.3 in the main iGRAS help.
+
 # Examples
 ```julia
 julia> g = gras([4 -1 3; 1 -5 -2], [13.75, -8.5], [8.5, -5.25, 2]);

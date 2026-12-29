@@ -1,12 +1,12 @@
-# Corrections of version 2.0.2, and rules that cases.csv does not reach.
-# cases2.csv is shared by all ports: inputs and results of 97 calls made with
+# Corrections of version 2.0.2, and additional checks.
+# corrections.csv contains the inputs and results of 97 calls made with
 # the R package, one value per line (k: earlier table, i: row, j: column).
 # The function near is that of reconcile.jl.
 
 function more_cases()
     table(z) = (m = fill(NaN, maximum(t -> t.i, z), maximum(t -> t.j, z));
                 foreach(t -> m[t.i, t.j] = t.v, z); m)
-    lines = map(Iterators.drop(eachline(joinpath(@__DIR__, "cases2.csv")),
+    lines = map(Iterators.drop(eachline(joinpath(@__DIR__, "corrections.csv")),
                                1)) do line
         case, name, k, i, j, v = split(line, ',')
         (case=String(case), name=String(name), k=parse(Int, k),
@@ -155,7 +155,8 @@ end
                 history=[[105 -95; 95 105; 105 95; 105 -95; 95 -105]],
                 se_row=[4, 0, 4, 0, 0], sub=[mask; mask; 1 .- mask],
                 b_sub=[412, 367, 65], se_sub=1e-12, reports="bounded")
-    @test fit.x ≈ [83.5 -83.5; 100 100; 116.5 83.5; 100 -100; 100 -100] rtol=1e-10
+    @test fit.x ≈ [83.5 -83.5; 100 100; 116.5 83.5;
+                   100 -100; 100 -100] rtol=1e-10
     # A redundant exact subtotal must not cost the small block its digits.
     for p in (39, 40, 41, 48, 200)
         u = 2.0^-p
