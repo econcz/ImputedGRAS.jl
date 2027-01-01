@@ -30,10 +30,18 @@ The same estimator is available in Python ([pyigras](https://github.com/econcz/p
 
 ```julia
 using Pkg
-Pkg.add(url="https://github.com/econcz/ImputedGRAS.jl", rev="v2.3.0")
+Pkg.add("ImputedGRAS")
 ```
 
-The package requires Julia ≥ 1.10 and depends on [TMPinvi.jl](https://github.com/econcz/TMPinvi.jl), which brings TMPinv.jl and CLSPModels.jl. `Pkg.develop` resolves the dependencies from the General registry. The GRAS stage (`gras`) uses Base Julia only. Run the tests with `Pkg.test("ImputedGRAS")`.
+Alternatively, run `conda install -c ilyabolotov julia-imputedgras`, start Julia from that environment and add the source to your project:
+
+```julia
+using Pkg
+p = joinpath(ENV["CONDA_PREFIX"], "share", "julia", "clsp")
+Pkg.develop([PackageSpec(path = joinpath(p, x)) for x in ["CLSPModels", "TMPinv", "TMPinvi", "ImputedGRAS"]])
+```
+
+The package requires Julia ≥ 1.10 and depends on [TMPinvi.jl](https://github.com/econcz/TMPinvi.jl), which brings TMPinv.jl and CLSPModels.jl. The GRAS stage (`gras`) uses Base Julia only. Run the tests with `Pkg.test("ImputedGRAS")`.
 
 ```julia
 using ImputedGRAS
@@ -67,6 +75,8 @@ The [development documentation](https://econcz.github.io/ImputedGRAS.jl/dev/) fo
 
 - [How iGRAS Works](https://econcz.github.io/ImputedGRAS.jl/dev/method/) — in plain terms, a worked example, the two stages, the GRAS step, stopping and precision, zeros, signs, fixed cells and bounds
 - [Uncertain Totals, Subtotals and Standard Errors](https://econcz.github.io/ImputedGRAS.jl/dev/uncertain/) — what is new in version 2.0, the four steps with all formulas, standard errors and intervals, doubtful subtotals, which setting to use, the rules in detail, a Monte Carlo comparison, relation to other methods
+- [Dynamic Estimation](https://econcz.github.io/ImputedGRAS.jl/dev/dynamic/) — `igras_dynamic`: estimation from earlier tables and the value of a further measurement
+- [Bayesian Estimation and Reduced Models](https://econcz.github.io/ImputedGRAS.jl/dev/bayes/) — `igras_bayes` and `igras_reduced`: priors, dependent reports, large tables in blocks
 - [Examples](https://econcz.github.io/ImputedGRAS.jl/dev/examples/) — pure GRAS, fixed cells and bounds, precision, convergence, `update`, hooks, diagnostics, uncertain totals and a subtotal
 - [User Reference](https://econcz.github.io/ImputedGRAS.jl/dev/reference/) — every keyword and field
 - [Troubleshooting and Limitations](https://econcz.github.io/ImputedGRAS.jl/dev/troubleshooting/) — all messages with their causes and remedies
@@ -81,6 +91,8 @@ The files `test/reconciliation.csv`, `test/corrections.csv` and `test/doubt.csv`
 ## Monte Carlo Comparison
 
 ### Monte Carlo comparison of iGRAS 1.0 to 2.3
+
+Further comparisons are on the page [MONTECARLO.md](https://github.com/econcz/stata-igras/blob/v2.3.0/MONTECARLO.md) of the Stata package: published OECD use tables of Czechia and 46 other countries, and tables of 26 countries with negative cells.
 
 The comparison covers 10,240 simulated tables, with 11 sets of reports on each table. For draw *j* the seed in R was 62000000 + *j*. The results for 1.0 and 2.0 come from the original run. The later methods were run on the same inputs in R. The 2.1 and 2.2 rows use the corresponding calculations from those versions.
 
